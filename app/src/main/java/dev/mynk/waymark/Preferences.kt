@@ -47,7 +47,7 @@ fun Preferences(m: Planner) {
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", "Waymark 1.1  ·  Changes save automatically")
+        Heading("Settings", "Waymark 1.2  ·  Changes save automatically")
         FilledTonalButton(onClick = { m.dialog = "setup" }, modifier = Modifier.fillMaxWidth()) { Text("Mock location setup") }
         Group("Appearance") {
             Choices(listOf("System", "Light", "Dark"), o.theme) { o.theme = it }
@@ -71,8 +71,9 @@ fun Preferences(m: Planner) {
             Range("Accuracy", o.accuracy, 1..100, "±${o.accuracy} m") { o.accuracy = it }
             Range("Altitude", o.altitude, -400..9000, "${o.altitude} m") { o.altitude = it }
             Range("Random offset", o.jitter, 0..100, if (o.jitter == 0) "Off" else "${o.jitter} m") { o.jitter = it }
+            if (supportsGoogle) Toggle("Google fused location", o.google) { o.google = it }
             Toggle("Simulate network provider too", o.network) { o.network = it }
-            Text("GPS is always simulated during playback. Some devices only support GPS.",
+            Text("GPS is always simulated. Provider changes take effect on the next start.",
                 style = MaterialTheme.typography.bodySmall)
         }
         Group("Map") {

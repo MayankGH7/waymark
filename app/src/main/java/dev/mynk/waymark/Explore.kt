@@ -165,6 +165,10 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                                 valueRange = 25f..5000f, modifier = Modifier.weight(1f))
                         }
                     }
+                    if (session != null && Playback.signal.isNotEmpty()) {
+                        Text(Playback.signal, style = MaterialTheme.typography.labelMedium,
+                            color = if (Playback.signal == "Google location live") c.primary else c.onSurfaceVariant)
+                    }
                     if (playing && route) LinearProgressIndicator(progress = { fix?.fraction ?: 0f },
                         modifier = Modifier.fillMaxWidth())
                     if (!playing) {

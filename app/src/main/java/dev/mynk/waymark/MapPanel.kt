@@ -84,6 +84,7 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
         }
         Column(Modifier.align(Alignment.BottomStart).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!playing && model.tab == 0) DeviceLocationButton(renderer)
             if (renderer.pausedFollow && playing && o.follow) {
                 FilledTonalButton(onClick = renderer::recenter) { Text("Resume follow") }
             }

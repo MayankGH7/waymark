@@ -76,6 +76,7 @@ private fun Style.nightPalette() {
 private class RouteLayers(style: Style, ink: Int) {
     private val route = GeoJsonSource("waymark-route")
     private val stops = GeoJsonSource("waymark-stops")
+    private val device = GeoJsonSource("waymark-device")
     private val pin = GeoJsonSource("waymark-pin")
     private var lastPath: List<Point>? = null
     private var lastPoint: Point? = null
@@ -84,6 +85,7 @@ private class RouteLayers(style: Style, ink: Int) {
         style.addSource(route)
         style.addSource(stops)
         style.addSource(pin)
+        style.addSource(device)
         fun stroke(id: String, size: Float, color: Int) {
             style.addLayer(LineLayer(id, route.id).withProperties(
                 lineColor(color), lineWidth(size), lineCap(Property.LINE_CAP_ROUND),
@@ -97,6 +99,15 @@ private class RouteLayers(style: Style, ink: Int) {
             circleRadius(22f), circleColor(ink), circleOpacity(.18f)))
         style.addLayer(CircleLayer("waymark-center", pin.id).withProperties(
             circleRadius(8f), circleColor(ink), circleStrokeColor(Color.WHITE), circleStrokeWidth(3f)))
+        style.addLayer(CircleLayer("waymark-you-halo", device.id).withProperties(
+            circleRadius(21f), circleColor("#4285f4"), circleOpacity(.2f)))
+        style.addLayer(CircleLayer("waymark-you", device.id).withProperties(
+            circleRadius(7f), circleColor("#246bea"), circleStrokeColor(Color.WHITE), circleStrokeWidth(2.5f)))
+    }
+
+    fun showDevice(point: Point?) {
+        if (point == null) device.setGeoJson(FeatureCollection.fromFeatures(emptyList()))
+        else device.setGeoJson(point.geo())
     }
 
     fun update(path: List<Point>, point: Point) {
@@ -142,6 +153,7 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         }
     }
     private var path = emptyList<Point>()
+    private var devicePoint: Point? = null
     private var cursor = initial
     private var focus = model.focus
     private var pendingFocus = false
@@ -169,7 +181,9 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         view.getMapAsync { ready ->
             if (disposed) return@getMapAsync
             map = ready
-            if ((following && !pausedFollow) || pendingFocus) {
+            if (devicePoint != null) {
+                ready.moveCamera(CameraUpdateFactory.newLatLngZoom(devicePoint!!.latLng(), 16.0))
+            } else if ((following && !pausedFollow) || pendingFocus) {
                 ready.moveCamera(CameraUpdateFactory.newLatLng(cursor.latLng()))
             }
             ready.addOnMapClickListener { position ->
@@ -236,7 +250,10 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         ready.setStyle(style) { loaded ->
             if (!disposed && token == generation) {
                 if (!failed && selected == BaseMap.NIGHT) loaded.nightPalette()
-                layers = RouteLayers(loaded, ink).also { it.update(path, cursor) }
+                layers = RouteLayers(loaded, ink).also {
+                    it.update(path, cursor)
+                    it.showDevice(devicePoint)
+                }
                 loading = false
             }
         }
@@ -255,8 +272,19 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         }
     }
 
+    fun devicePosition(point: Point?, centre: Boolean = false) {
+        if (disposed) return
+        devicePoint = point
+        layers?.showDevice(point)
+        if (point != null && centre) {
+            val zoom = maxOf(map?.cameraPosition?.zoom ?: 0.0, 16.0)
+            move(CameraUpdateFactory.newLatLngZoom(point.latLng(), zoom))
+        }
+    }
+
     fun zoom(delta: Double) = move(CameraUpdateFactory.zoomBy(delta))
     fun recenter() {
+        if (disposed) return
         pausedFollow = false
         pendingFocus = map == null
         move(CameraUpdateFactory.newLatLng(cursor.latLng()))
@@ -272,7 +300,7 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
     }
 
     private fun rememberCamera() {
-        if (disposed) return
+        if (disposed || devicePoint != null) return
         val current = map?.cameraPosition ?: return
         val target = current.target?.wrap() ?: return
         if (target.latitude in -90.0..90.0 && target.longitude in -180.0..180.0)

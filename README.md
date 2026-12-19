@@ -6,13 +6,20 @@ An Android mock-location app written in Kotlin with Jetpack Compose and Material
 
 1. Open **Settings → About phone** on the test device. If Developer options is hidden, tap **Build number** seven times. The label can differ by manufacturer.
 2. In **Developer options → Select mock location app**, choose **Waymark**. Turn on Android location.
-3. Tap the map or search by place name or decimal coordinates. The default pin is at India Gate, New Delhi. It does not represent the device’s location.
+3. Tap the map or search by place name or decimal coordinates. The first launch starts at India Gate, New Delhi. Later launches restore the most recently published mock position.
 4. Tap **Start simulation**. Allow location permission for foreground playback. Allow notifications for quick access to Stop.
 5. Stop from the map or the ongoing notification. To revoke mock access, choose **None** in Developer options.
 
 Mock locations affect other apps on the device. Use a test device and stop playback before navigating. Android flags simulated fixes as mock. Apps that filter mock fixes or use another provider may ignore them.
 
-## Vector maps in 1.1
+## Location updates in 1.2
+
+- **My location** shows a separate blue dot before playback. Grant location access while using the app. Tap the accuracy label to centre the dot again or close it to return to the mock pin. This view rejects stale and mock readings. It stops listening when you leave the map, background Waymark or start playback.
+- Waymark keeps the most recently published mock coordinate in local preferences, even with session history disabled. Restarting restores the pin without starting playback. During the first upgrade from 1.1, the first point of the most recent session is used if available. A preview or device lookup cannot replace this stored position.
+- **Settings → Location signal → Google fused location** is enabled by default in standard builds. Waymark sends the same timed sample to Android GPS, the optional network provider and Google Play services. **Google location live** confirms that Play services accepted a sample. Each receiving app controls its own refresh rate and filtering.
+- The [Google location API](https://developers.google.com/android/reference/com/google/android/gms/location/FusedLocationProviderClient) uses device-wide mock mode for fused clients during playback. Stop requests a return to normal operation. Android providers continue if Google Play services is unavailable or rejects a sample. Check the playback status if another app stops moving.
+
+## Vector maps
 
 Use the layers icon beside the search field to switch between **Streets**, **Minimal** and **Night**. **Auto** follows the app theme. Tap the expand icon to hide the planning panel. Back restores the controls.
 
@@ -55,11 +62,17 @@ Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME or 
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
+The standard build includes the Google Play services location client under its own terms. To build without the Google dependency, run `./gradlew -PnoPlayServices testDebugUnitTest assembleDebug`. This version uses only Android location providers.
+
 The debug APK is in `app/build/outputs/apk/debug/`. Tests cover route geometry, map data, input validation, backup handling and Compose navigation under Robolectric. Android GPU rendering requires separate device checks. GitLab CI retains debug APKs and test reports for 14 days. Debug keys vary between machines. For stable upgrades use a dedicated release key kept outside the repository.
 
 To install alongside a build signed by another key, run `./gradlew -PsideBySide assembleDebug`. This creates **Waymark Preview** with separate app storage. This build is debug-signed with debugging disabled. Use Saved to export and import places and routes, then select the preview in Developer options.
 
 ### Device checks
+
+- Tap My location while idle, confirm the blue dot and close it. The mock selection should stay unchanged. Online map requests can reveal the area being viewed, including when centring your real position.
+- Test both a route and a circle with the one-second interval. When Google location live appears, open Maps and watch the blue dot without relaunching. Stop via the notification and verify normal device updates resume.
+- Close and reopen Waymark. Confirm the final simulated position is selected and playback is off. Automated tests use a simulated Play services client and cannot verify a particular Maps build.
 
 - Zoom rapidly, switch styles, expand the map and return from Saved. Check label clarity, gesture response and camera position.
 - Start a preview, pan away, resume follow and fit the route. Check that the map responds independently during playback.

@@ -19,6 +19,10 @@ object Playback {
     var session by mutableStateOf<Session?>(null)
     var fix by mutableStateOf<Fix?>(null)
     var paused by mutableStateOf(false)
+    var signal by mutableStateOf("")
+    internal val relay = FusedRelay({ signal = it }, {
+        error = "Google location could not exit mock mode. Check the mock location selection in Developer options."
+    })
     var error by mutableStateOf<String?>(null)
 
     fun launch(context: Context, entry: Entry) {
@@ -37,6 +41,7 @@ class Simulator : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val manager by lazy { getSystemService(LocationManager::class.java) }
     private val providers = mutableListOf<String>()
+    private val lastMock by lazy { LastMock(this) }
     private var wakeLock: PowerManager.WakeLock? = null
     private var started = 0L
     private var last = 0L
@@ -94,6 +99,9 @@ class Simulator : Service() {
                 }
                 wakeLock = getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Waymark:Playback").apply { acquire() }
+                if (supportsGoogle && plan.options.google) {
+                    Playback.relay.start(runCatching { googleSignal(this) }.getOrNull())
+                }
                 started = SystemClock.elapsedRealtime()
                 last = started
                 metres = 0.0
@@ -122,19 +130,23 @@ class Simulator : Service() {
         val point = if (o.jitter > 0 && !Playback.paused)
             fix.point.move(o.jitter * sqrt(Random.nextDouble()), 2 * PI * Random.nextDouble())
         else fix.point
+        // Take one timestamp and one sample for all outputs, including random offset.
+        val sample = Location(LocationManager.GPS_PROVIDER).apply {
+            latitude = point.lat
+            longitude = point.lon
+            altitude = o.altitude.toDouble()
+            accuracy = o.accuracy.toFloat()
+            this.speed = if (done) 0f else speed.toFloat()
+            bearing = fix.bearing
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
         try {
-            for (provider in providers) {
-                manager.setTestProviderLocation(provider, Location(provider).apply {
-                    latitude = point.lat
-                    longitude = point.lon
-                    altitude = o.altitude.toDouble()
-                    accuracy = o.accuracy.toFloat()
-                    this.speed = if (done) 0f else speed.toFloat()
-                    bearing = fix.bearing
-                    time = System.currentTimeMillis()
-                    elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-                })
+            for (name in providers) {
+                manager.setTestProviderLocation(name, Location(sample).apply { provider = name })
             }
+            Playback.relay.publish(sample)
+            lastMock.save(point)
         } catch (_: RuntimeException) {
             finishSession("Android rejected the mock location. Check Developer options.")
             return
@@ -144,6 +156,7 @@ class Simulator : Service() {
     }
 
     private fun clear() {
+        Playback.relay.stop()
         handler.removeCallbacksAndMessages(null)
         providers.forEach { runCatching { manager.removeTestProvider(it) } }
         providers.clear()

@@ -44,6 +44,7 @@ class Options(context: Context) {
     var jitter by Option(0)
     var loop by Option(false)
     var network by Option(false)
+    var google by Option(true)
     var timeout by Option(0)
     val tickMs get() = listOf(500L, 1000L, 2000L, 5000L)[interval]
     val stopMinutes get() = listOf(0, 5, 15, 30, 60, 120)[timeout]
