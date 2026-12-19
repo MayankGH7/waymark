@@ -1,0 +1,51 @@
+package dev.mynk.waymark
+
+import android.content.Context
+import androidx.compose.runtime.*
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+class Options(context: Context) {
+    private val prefs = context.getSharedPreferences("options", Context.MODE_PRIVATE)
+    private val initial = prefs.all
+
+    private inner class Option<T : Any>(private val default: T) : ReadWriteProperty<Any, T> {
+        private var value by mutableStateOf<T?>(null)
+        @Suppress("UNCHECKED_CAST")
+        override fun getValue(thisRef: Any, property: KProperty<*>): T =
+            value ?: (initial[property.name] as? T ?: default)
+
+        override fun setValue(thisRef: Any, property: KProperty<*>, value: T) {
+            this.value = value
+            val edit = prefs.edit()
+            when (value) {
+                is Boolean -> edit.putBoolean(property.name, value)
+                is Int -> edit.putInt(property.name, value)
+            }
+            edit.apply()
+        }
+    }
+    var theme by Option(0)
+    var accent by Option(0)
+    var miles by Option(false)
+    var animate by Option(true)
+    var online by Option(true)
+    var nightMap by Option(true)
+    var zoom by Option(15)
+    var haptics by Option(true)
+    var keepAwake by Option(false)
+    var history by Option(true)
+    var follow by Option(true)
+    var speed by Option(30)
+    var radius by Option(500)
+    var accuracy by Option(5)
+    var altitude by Option(0)
+    var interval by Option(1)
+    var jitter by Option(0)
+    var loop by Option(false)
+    var network by Option(false)
+    var timeout by Option(0)
+    val tickMs get() = listOf(500L, 1000L, 2000L, 5000L)[interval]
+    val stopMinutes get() = listOf(0, 5, 15, 30, 60, 120)[timeout]
+    val speedText get() = if (miles) "%.1f mph".format(speed / 1.609344) else "$speed km/h"
+}
