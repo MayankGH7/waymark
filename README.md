@@ -12,6 +12,14 @@ An Android mock-location app written in Kotlin with Jetpack Compose and Material
 
 Mock locations affect other apps on the device. Use a test device and stop playback before navigating. Android flags simulated fixes as mock. Apps that filter mock fixes or use another provider may ignore them.
 
+## Vector maps in 1.1
+
+Use the layers icon beside the search field to switch between **Streets**, **Minimal** and **Night**. **Auto** follows the app theme. Tap the expand icon to hide the planning panel. Back restores the controls.
+
+- Pinch or double-tap to zoom. Tap a location to select it. Use the centre button to return to the pin.
+- Tap **Fit route** to frame the whole route. Long tracks show just the end markers while retaining the full line.
+- Drag during playback to explore independently. Tap **Resume follow** to follow the pin again. The camera stays still while the pin moves near the centre.
+
 ## Plan a session
 
 | Mode | How to use it |
@@ -29,15 +37,15 @@ Use the bookmark icon to save a selection. Under **Saved**, tap a place or route
 - System, light or dark theme with Lagoon, Iris or Ember accents. Metric or imperial distance display, haptics and screen wake control.
 - Speed from 1 to 180 km/h with walking, cycling and driving presets. Update every 0.5, 1, 2 or 5 seconds. Optional timer and loop.
 - Reported accuracy, altitude, random offset and optional network test provider alongside GPS.
-- Map zoom, animated centring, dark tiles, camera follow and cached-only mode. History holds at most 20 sessions and can be cleared or disabled.
+- Map zoom, animated centring, map style, camera follow and cached-only mode. History holds at most 20 sessions and can be cleared or disabled.
 
 ## Data and permissions
 
 Saved data lives in private app storage. No advertising, sign-in or analytics SDKs. Playback uses a foreground location service, a partial wake lock and Android's mock location app setting. No background location permission or boot receiver. The service starts only on request. The OS or device power management can still interrupt it.
 
-Map tiles are requested from [OpenStreetMap](https://www.openstreetmap.org/copyright) through osmdroid. Visible map areas are disclosed to the tile provider. Place names use Android Geocoder. After confirmation, road routing sends the waypoints to [OSRM](https://project-osrm.org/) using its public demo server. These online services are best effort. Turn off **Online maps and place search** to use only cached tiles, coordinate input and locally calculated routes. Cache coverage is not guaranteed.
+[MapLibre Native](https://maplibre.org/) renders vector styles, tiles, fonts and sprites from [OpenFreeMap](https://openfreemap.org/). Map credits include [© OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Requests disclose visible map areas to the provider. Place names use Android Geocoder. After confirmation, road routing sends the waypoints to [OSRM](https://project-osrm.org/) using its public demo server. These online services are best effort. Turn off **Online maps and place search** to use only cached tiles, coordinate input and locally calculated routes. The old raster cache cannot supply vector data. If the style is unavailable, the map shows a plain background with your pin and route. Some areas can lack tiles even with a cached style.
 
-Before a large deployment, arrange a suitable tile host and routing service. See the [OSM tile policy](https://operations.osmfoundation.org/policies/tiles/) and [OSRM usage policy](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy).
+Before a large deployment, arrange a suitable tile host and routing service. See [OpenFreeMap hosting](https://openfreemap.org/) and the [OSRM usage policy](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy).
 
 ## Build and test
 
@@ -47,9 +55,14 @@ Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME or 
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-The debug APK is in `app/build/outputs/apk/debug/`. Tests cover route geometry, input validation, backup handling and Compose navigation under Robolectric. GitLab CI retains debug APKs and test reports for 14 days. Debug keys vary between machines. For stable upgrades use a dedicated release key kept outside the repository.
+The debug APK is in `app/build/outputs/apk/debug/`. Tests cover route geometry, map data, input validation, backup handling and Compose navigation under Robolectric. Android GPU rendering requires separate device checks. GitLab CI retains debug APKs and test reports for 14 days. Debug keys vary between machines. For stable upgrades use a dedicated release key kept outside the repository.
+
+To install alongside a build signed by another key, run `./gradlew -PsideBySide assembleDebug`. This creates **Waymark Preview** with separate app storage. This build is debug-signed with debugging disabled. Use Saved to export and import places and routes, then select the preview in Developer options.
 
 ### Device checks
+
+- Zoom rapidly, switch styles, expand the map and return from Saved. Check label clarity, gesture response and camera position.
+- Start a preview, pan away, resume follow and fit the route. Check that the map responds independently during playback.
 
 - Check a fixed position in a second location test app. Confirm Stop restores normal updates.
 - Try a short route, pause and resume from the notification, then lock and unlock the phone.

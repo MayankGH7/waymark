@@ -53,7 +53,7 @@ fun InputStream.boundedText(): String = bufferedReader().use { reader ->
     text.toString()
 }
 
-const val USER_AGENT = "Waymark/1.0 (dev.mynk.waymark; https://gitlab.com/MayankGL7/waymark)"
+const val USER_AGENT = "Waymark/1.1 (dev.mynk.waymark; https://gitlab.com/MayankGL7/waymark)"
 
 fun roadRoute(stops: List<Point>): List<Point> {
     require(stops.size in 2..25)

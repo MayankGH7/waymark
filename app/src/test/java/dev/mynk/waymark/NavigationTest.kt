@@ -27,6 +27,12 @@ class NavigationTest {
             plan.jump(Point(12.9, 77.5))
             plan.library.save(listOf(Entry("Test place", listOf(plan.selected))))
         }
+        onNodeWithContentDescription("Map styles").assertIsDisplayed()
+        onNodeWithContentDescription("Expand map").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        onNodeWithText("Start simulation").assertDoesNotExist()
+        onNodeWithContentDescription("Show controls").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        onNodeWithText("Start simulation").assertIsDisplayed()
+        runOnIdle { org.junit.Assert.assertEquals(Point(12.9, 77.5), plan.selected) }
         onNodeWithText("Saved").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         onNodeWithText("Test place").assertIsDisplayed()
         onNodeWithText("Test place").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)

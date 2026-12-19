@@ -38,6 +38,7 @@ class Planner(app: Application) : AndroidViewModel(app) {
     var stops by mutableStateOf<List<Point>>(emptyList())
     var original by mutableStateOf<List<Point>?>(null)
     var focus by mutableIntStateOf(0)
+    internal var viewport: Viewport? = null
     var preview by mutableStateOf<Fix?>(null)
     var previewPaused by mutableStateOf(false)
     var dialog by mutableStateOf("")

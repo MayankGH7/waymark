@@ -1,0 +1,305 @@
+package dev.mynk.waymark
+
+import android.content.Context
+import android.graphics.Color
+import androidx.compose.runtime.*
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import okhttp3.OkHttpClient
+import org.maplibre.android.MapLibre
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdate
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
+import org.maplibre.android.module.http.HttpRequestUtil
+import org.maplibre.android.style.layers.*
+import org.maplibre.android.style.layers.PropertyFactory.*
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.MultiLineString
+import org.maplibre.geojson.MultiPoint
+import java.io.IOException
+
+private fun Point.latLng() = LatLng(lat.coerceIn(-85.05112878, 85.05112878), lon)
+
+// Enforce cached-only mode even if the device has a working network connection.
+private object TileNetwork {
+    @Volatile var online = false
+    val client = OkHttpClient.Builder().addInterceptor { chain ->
+        if (!online) throw IOException("Map downloads disabled")
+        chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+    }.build()
+}
+
+internal fun createMap(context: Context, model: Planner, initial: Point): VectorMap? {
+    try {
+        MapLibre.getInstance(context)
+        TileNetwork.online = model.options.online
+        HttpRequestUtil.setOkHttpClient(TileNetwork.client)
+        MapLibre.setConnected(if (TileNetwork.online) null else false)
+        return VectorMap(context, model, initial)
+    } catch (_: LinkageError) {
+        // Hosts without the Android native renderer can still use coordinate entry.
+        return null
+    }
+}
+
+// Improve road and label contrast without inverting artwork or changing daylight styles.
+private fun Style.nightPalette() {
+    val colors = mapOf(
+        "background" to "#101d2b", "landuse_residential" to "#162434",
+        "water" to "#114c68", "waterway" to "#24688c",
+        "landcover_wood" to "#18433f", "landuse_park" to "#1c4841",
+        "building" to "#263a4c", "highway_path" to "#4b706f",
+        "highway_minor" to "#405368", "highway_major_casing" to "#162536",
+        "highway_major_inner" to "#617b93", "highway_major_subtle" to "#617b93",
+        "highway_motorway_inner" to "#d7a368", "highway_motorway_subtle" to "#d7a368"
+    )
+    for (layer in layers) {
+        if (layer is SymbolLayer && !layer.id.startsWith("road_oneway")) {
+            layer.setProperties(textColor("#dbeaf7"), textHaloColor("#122230"), textHaloWidth(1.4f))
+        }
+        val color = colors[layer.id] ?: continue
+        when (layer) {
+            is BackgroundLayer -> layer.setProperties(backgroundColor(color))
+            is LineLayer -> layer.setProperties(lineColor(color))
+            is FillLayer -> layer.setProperties(fillColor(color))
+        }
+    }
+}
+
+private class RouteLayers(style: Style, ink: Int) {
+    private val route = GeoJsonSource("waymark-route")
+    private val stops = GeoJsonSource("waymark-stops")
+    private val pin = GeoJsonSource("waymark-pin")
+    private var lastPath: List<Point>? = null
+    private var lastPoint: Point? = null
+
+    init {
+        style.addSource(route)
+        style.addSource(stops)
+        style.addSource(pin)
+        fun stroke(id: String, size: Float, color: Int) {
+            style.addLayer(LineLayer(id, route.id).withProperties(
+                lineColor(color), lineWidth(size), lineCap(Property.LINE_CAP_ROUND),
+                lineJoin(Property.LINE_JOIN_ROUND)))
+        }
+        stroke("waymark-casing", 7.5f, Color.WHITE)
+        stroke("waymark-track", 4.5f, ink)
+        style.addLayer(CircleLayer("waymark-waypoints", stops.id).withProperties(
+            circleRadius(4f), circleColor(Color.WHITE), circleStrokeColor(ink), circleStrokeWidth(2f)))
+        style.addLayer(CircleLayer("waymark-halo", pin.id).withProperties(
+            circleRadius(22f), circleColor(ink), circleOpacity(.18f)))
+        style.addLayer(CircleLayer("waymark-center", pin.id).withProperties(
+            circleRadius(8f), circleColor(ink), circleStrokeColor(Color.WHITE), circleStrokeWidth(3f)))
+    }
+
+    fun update(path: List<Point>, point: Point) {
+        // The planner replaces its immutable path when edited. A GPS tick only changes the pin.
+        if (path !== lastPath) {
+            lastPath = path
+            if (path.size >= 2) {
+                route.setGeoJson(MultiLineString.fromLngLats(segments(path)))
+                stops.setGeoJson(MultiPoint.fromLngLats(stopsForDisplay(path).map { it.geo() }))
+            } else {
+                val empty = FeatureCollection.fromFeatures(emptyList())
+                route.setGeoJson(empty)
+                stops.setGeoJson(empty)
+            }
+        }
+        if (lastPoint != point) {
+            lastPoint = point
+            pin.setGeoJson(point.geo())
+        }
+    }
+}
+
+internal class VectorMap(context: Context, private val model: Planner, initial: Point) : DefaultLifecycleObserver {
+    private val options = model.options
+    private val saved = model.viewport?.takeIf { it.focus == model.focus && it.startZoom == options.zoom }
+    private val camera = CameraPosition.Builder().target((saved?.center ?: initial).latLng())
+        .zoom(saved?.zoom ?: options.zoom.toDouble()).build()
+    val view = MapView(context, MapLibreMapOptions.createFromAttributes(context)
+        .camera(camera).minZoomPreference(2.0).maxZoomPreference(21.0)
+        .textureMode(true).logoEnabled(false).attributionEnabled(false)
+        .rotateGesturesEnabled(false).tiltGesturesEnabled(false).compassEnabled(false)
+        .foregroundLoadColor(Color.TRANSPARENT))
+    private var map: MapLibreMap? = null
+    private var layers: RouteLayers? = null
+    private var disposed = false
+    private var active = false
+    private var started = false
+    private var generation = 0
+    private val fallback = Runnable {
+        if (!disposed && loading && !failed) {
+            failed = true
+            loadStyle()
+        }
+    }
+    private var path = emptyList<Point>()
+    private var cursor = initial
+    private var focus = model.focus
+    private var pendingFocus = false
+    private var playing = false
+    private var following = false
+    private var base: BaseMap? = null
+    private var ink = 0
+    var tap: (Point) -> Unit = {}
+    var failed by mutableStateOf(false)
+        private set
+    var loading by mutableStateOf(true)
+        private set
+    var pausedFollow by mutableStateOf(false)
+        private set
+
+    init {
+        view.onCreate(null)
+        view.addOnDidFailLoadingMapListener {
+            if (!disposed && !failed) {
+                failed = true
+                // Keep the pin and route usable if there is no cached map style.
+                view.post { if (!disposed && failed) loadStyle() }
+            }
+        }
+        view.getMapAsync { ready ->
+            if (disposed) return@getMapAsync
+            map = ready
+            if ((following && !pausedFollow) || pendingFocus) {
+                ready.moveCamera(CameraUpdateFactory.newLatLng(cursor.latLng()))
+            }
+            ready.addOnMapClickListener { position ->
+                tap(Point(position.latitude, position.wrap().longitude))
+                true
+            }
+            ready.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE && playing) {
+                    pausedFollow = true
+                }
+            }
+            ready.addOnCameraIdleListener { rememberCamera() }
+            loadStyle()
+        }
+    }
+
+    fun update(style: BaseMap, color: Int, trace: List<Point>, point: Point, live: Boolean) {
+        val ended = playing && !live
+        val moved = cursor != point
+        val jump = focus != model.focus
+        val follow = live && options.follow
+        val resume = follow && !following
+        path = trace
+        cursor = point
+        focus = model.focus
+        playing = live
+        following = follow
+        if (resume) pausedFollow = false
+        if (base != style || ink != color) {
+            base = style
+            ink = color
+            retry()
+        } else layers?.update(path, cursor)
+
+        if (jump || resume || (ended && !pausedFollow && options.follow)) recenter()
+        else if (moved && following && !pausedFollow) {
+            // Leave the camera still through small updates. Pan before the pin reaches an edge.
+            val ready = map ?: return
+            val pixel = ready.projection.toScreenLocation(point.latLng())
+            if (pixel.x !in view.width * .27f..view.width * .73f ||
+                pixel.y !in view.height * .32f..view.height * .72f) {
+                if (!trackingMove) move(CameraUpdateFactory.newLatLng(point.latLng()))
+            }
+        }
+    }
+
+    fun retry() {
+        failed = false
+        loadStyle()
+    }
+
+    private fun loadStyle() {
+        val ready = map ?: return
+        val selected = base ?: return
+        val token = ++generation
+        layers = null
+        loading = true
+        val style = if (failed) {
+            val bg = if (selected == BaseMap.NIGHT) "#192730" else "#e5eeec"
+            Style.Builder().fromJson("""{"version":8,"sources":{},"layers":[{"id":"paper","type":"background","paint":{"background-color":"$bg"}}]}""")
+        } else Style.Builder().fromUri(selected.url)
+        view.removeCallbacks(fallback)
+        if (!failed) view.postDelayed(fallback, if (options.online) 15000L else 2000L)
+        ready.setStyle(style) { loaded ->
+            if (!disposed && token == generation) {
+                if (!failed && selected == BaseMap.NIGHT) loaded.nightPalette()
+                layers = RouteLayers(loaded, ink).also { it.update(path, cursor) }
+                loading = false
+            }
+        }
+    }
+
+    private var trackingMove = false
+    private fun move(update: CameraUpdate) {
+        val ready = map ?: return
+        if (!options.animate) ready.moveCamera(update)
+        else {
+            trackingMove = true
+            ready.easeCamera(update, 320, object : MapLibreMap.CancelableCallback {
+                override fun onFinish() { trackingMove = false }
+                override fun onCancel() { trackingMove = false }
+            })
+        }
+    }
+
+    fun zoom(delta: Double) = move(CameraUpdateFactory.zoomBy(delta))
+    fun recenter() {
+        pausedFollow = false
+        pendingFocus = map == null
+        move(CameraUpdateFactory.newLatLng(cursor.latLng()))
+    }
+
+    fun fit() {
+        if (path.size < 2 || view.width == 0 || view.height == 0) return
+        val bounds = LatLngBounds.Builder().includes(path.map { it.latLng() }).build()
+        val pad = (view.resources.displayMetrics.density * 48).toInt()
+            .coerceAtMost(minOf(view.width, view.height) / 5)
+        if (playing) pausedFollow = true
+        move(CameraUpdateFactory.newLatLngBounds(bounds, pad, pad * 2, pad, pad))
+    }
+
+    private fun rememberCamera() {
+        if (disposed) return
+        val current = map?.cameraPosition ?: return
+        val target = current.target?.wrap() ?: return
+        if (target.latitude in -90.0..90.0 && target.longitude in -180.0..180.0)
+            model.viewport = Viewport(Point(target.latitude, target.longitude), current.zoom, focus, options.zoom)
+    }
+
+    override fun onStart(owner: LifecycleOwner) {
+        if (!disposed && !started) { view.onStart(); started = true }
+    }
+    override fun onResume(owner: LifecycleOwner) {
+        if (!disposed && !active) { view.onResume(); active = true }
+    }
+    override fun onPause(owner: LifecycleOwner) {
+        if (active) { view.onPause(); active = false }
+    }
+    override fun onStop(owner: LifecycleOwner) {
+        if (started) { view.onStop(); started = false }
+    }
+    override fun onDestroy(owner: LifecycleOwner) {
+        if (disposed) return
+        rememberCamera()
+        view.removeCallbacks(fallback)
+        disposed = true
+        onPause(owner)
+        onStop(owner)
+        layers = null
+        map = null
+        view.onDestroy()
+    }
+}

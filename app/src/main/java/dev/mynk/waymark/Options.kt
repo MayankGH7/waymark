@@ -30,7 +30,7 @@ class Options(context: Context) {
     var miles by Option(false)
     var animate by Option(true)
     var online by Option(true)
-    var nightMap by Option(true)
+    var baseMap by Option(if (initial["nightMap"] == false) 1 else 0)
     var zoom by Option(15)
     var haptics by Option(true)
     var keepAwake by Option(false)

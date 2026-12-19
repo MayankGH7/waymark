@@ -51,6 +51,9 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
     val route = session?.entry?.route ?: (m.mode != 0)
     val valid = entry != null && (!route || (track?.length ?: 0.0) > 0.1)
     val paused = if (previewing) m.previewPaused else Playback.paused
+    var layers by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(expanded) { expanded = false }
     var roadDialog by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -71,16 +74,32 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                     }
                 }
                 Surface(Modifier.padding(14.dp).fillMaxWidth(), CircleShape, shadowElevation = 5.dp) {
-                    Row(Modifier.clickable(enabled = !playing && !loading) { m.dialog = "search" }
-                        .heightIn(min = 56.dp).padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(if (playing) Icons.Rounded.Sensors else Icons.Rounded.Search, null, tint = c.primary)
-                        Text(when {
-                            previewing -> "Preview only · 20 s max"
-                            playing -> "Mock location active"
-                            else -> "Search places or coordinates"
-                        }, Modifier.weight(1f), color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Icon(Icons.Rounded.TravelExplore, null, tint = c.primary)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 5.dp)) {
+                        Row(Modifier.weight(1f).clickable(enabled = !playing && !loading) { m.dialog = "search" }
+                            .heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Icon(if (playing) Icons.Rounded.Sensors else Icons.Rounded.Search, null, tint = c.primary)
+                            Text(when {
+                                previewing -> "Preview only · 20 s max"
+                                playing -> "Mock location active"
+                                else -> "Place or coordinates"
+                            }, Modifier.weight(1f), color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        IconButton(onClick = { layers = true }) {
+                            Icon(Icons.Rounded.Layers, "Map styles", tint = c.primary)
+                        }
+                        IconButton(onClick = { expanded = !expanded }) {
+                            Icon(if (expanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                if (expanded) "Show controls" else "Expand map")
+                        }
+                    }
+                }
+                if (expanded && playing) {
+                    Button(onClick = { control("stop") },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 46.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = c.error)) {
+                        Icon(Icons.Rounded.Stop, null)
+                        Text("Stop")
                     }
                 }
             }
@@ -181,9 +200,26 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                 }
             }
         }
-        if (wide) Row { atlas(Modifier.weight(1f).fillMaxHeight()); panel(Modifier.width(345.dp)) }
-        else Column { atlas(Modifier.weight(1f).fillMaxWidth()); panel(Modifier.fillMaxWidth()) }
+        if (wide) Row { atlas(Modifier.weight(1f).fillMaxHeight()); if (!expanded) panel(Modifier.width(345.dp)) }
+        else Column { atlas(Modifier.weight(1f).fillMaxWidth()); if (!expanded) panel(Modifier.fillMaxWidth()) }
     }
+    if (layers) AlertDialog(onDismissRequest = { layers = false }, title = { Text("Map style") },
+        text = {
+            Column {
+                val descriptions = listOf("Match app theme", "Colour streets and landmarks", "Simplified streets", "Low-light colours")
+                (listOf("Auto") + BaseMap.entries.map { it.title }).forEachIndexed { i, name ->
+                    Row(Modifier.fillMaxWidth().clickable { o.baseMap = i; layers = false }.padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(o.baseMap == i, onClick = null)
+                        Spacer(Modifier.width(14.dp))
+                        Column {
+                            Text(name, fontWeight = FontWeight.SemiBold)
+                            Text(descriptions[i], style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }, confirmButton = { TextButton(onClick = { layers = false }) { Text("Close") } })
     if (roadDialog) AlertDialog(onDismissRequest = { roadDialog = false },
         title = { Text("Follow roads?") },
         text = { Text("Send these ${path.size} waypoints to the public OSRM demo server to calculate a driving route. The result replaces this draft. Undo restores it.\n\nRouting by OSRM · © OpenStreetMap contributors") },

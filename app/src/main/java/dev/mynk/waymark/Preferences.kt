@@ -47,7 +47,7 @@ fun Preferences(m: Planner) {
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", "Waymark 1.0  ·  Changes save automatically")
+        Heading("Settings", "Waymark 1.1  ·  Changes save automatically")
         FilledTonalButton(onClick = { m.dialog = "setup" }, modifier = Modifier.fillMaxWidth()) { Text("Mock location setup") }
         Group("Appearance") {
             Choices(listOf("System", "Light", "Dark"), o.theme) { o.theme = it }
@@ -79,11 +79,11 @@ fun Preferences(m: Planner) {
             Range("Starting zoom", o.zoom, 2..19, "${o.zoom}×") { o.zoom = it }
             Toggle("Animate map movement", o.animate) { o.animate = it }
             Toggle("Follow playback", o.follow) { o.follow = it }
-            Toggle("Dark map in dark mode", o.nightMap) { o.nightMap = it }
+            MapChoices(o)
         }
         Group("Privacy & storage") {
             Toggle("Online maps and place search", o.online) { o.online = it }
-            Text("OpenStreetMap receives the tiles you view. Disable online access to use cached tiles and coordinates only.",
+            Text("OpenFreeMap receives requests for the areas you view. Disable online access to use cached tiles and coordinates only.",
                 style = MaterialTheme.typography.bodySmall)
             Toggle("Keep recent sessions", o.history) { o.history = it }
             TextButton(onClick = { clear = true }, enabled = m.library.recent.isNotEmpty()) { Text("Clear history") }
