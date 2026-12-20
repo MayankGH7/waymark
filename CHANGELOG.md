@@ -3,6 +3,7 @@
 ## 2.1.0
 
 - Open **Map layers** to choose Obsidian, Midnight, Paper or Mono alongside the original three styles. Auto pairs Obsidian with dark mode and Paper with light mode. Toggle buildings, roads, transit and place icons.
+- Map style thumbnails stay within their frames so streets and waterways cannot cross the style names.
 - Tap **3D** for a tilted view with raised buildings at street level. Rotate or tilt with two fingers and tap the compass to reset.
 - Pick **Free**, **Follow** or **Cinematic** during playback. The pin moves along the route between updates, and the completed section fades to grey. Enable speed-based zoom or use Lightweight map in Settings.
 - Drag waypoints to edit a route. Choose **Draw** to replace a draft with a single stroke, then tap **Done** to pan again. Undo restores the previous draft. Drag the edge of a circle to resize it.

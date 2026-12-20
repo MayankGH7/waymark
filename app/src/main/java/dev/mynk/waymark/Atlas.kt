@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -45,7 +46,7 @@ internal fun MapChoices(o: Options) {
                         .border(if (chosen) 2.dp else 1.dp, if (chosen) colors.primary else colors.outlineVariant, shape)
                         .semantics { selected = chosen; role = Role.RadioButton }
                         .clickable { tick(); o.baseMap = i }) {
-                        Canvas(Modifier.fillMaxWidth().height(36.dp)) {
+                        Canvas(Modifier.fillMaxWidth().height(36.dp).clipToBounds()) {
                             fun color(hex: String) = Color(android.graphics.Color.parseColor(hex))
                             drawRect(color(palette.residential))
                             rotate(-24f) {
