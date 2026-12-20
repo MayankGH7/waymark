@@ -25,8 +25,14 @@ class Options(context: Context) {
             edit.apply()
         }
     }
-    var theme by Option(0)
+    var theme by Option(2)
     var accent by Option(0)
+    var opacity by Option(82)
+    var frost by Option(16)
+    var oled by Option(false)
+    var pulse by Option(true)
+    var motion by Option(1)
+    val duration get() = when (motion) { 0 -> 0; 2 -> 150; else -> 300 }
     var miles by Option(false)
     var animate by Option(true)
     var online by Option(true)

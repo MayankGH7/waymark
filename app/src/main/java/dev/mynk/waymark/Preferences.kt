@@ -1,42 +1,111 @@
 package dev.mynk.waymark
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
 import kotlin.math.roundToInt
 
 @Composable
 private fun Group(name: String, body: @Composable ColumnScope.() -> Unit) {
-    Text(name, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-    Surface(shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = body)
+    Caption(name, Modifier.padding(start = 6.dp, top = 11.dp))
+    val c = MaterialTheme.colorScheme
+    Surface(shape = RoundedCornerShape(24.dp), color = c.surface.copy(.94f),
+        border = BorderStroke(1.dp, c.outlineVariant)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = body)
     }
 }
 
 @Composable
 private fun Toggle(name: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!value) }, verticalAlignment = Alignment.CenterVertically) {
+    val c = MaterialTheme.colorScheme
+    val o = LocalOptions.current
+    val tick = feedback()
+    val offset by animateDpAsState(if (value) 18.dp else 0.dp, tween(o.duration), label = name)
+    val track by animateColorAsState(if (value) c.primary else c.onSurface.copy(.18f),
+        tween(o.duration), label = "Switch")
+    Row(Modifier.fillMaxWidth().heightIn(min = 45.dp).toggleable(value, role = Role.Switch) {
+        tick()
+        onChange(it)
+    }, verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Switch(value, onCheckedChange = onChange)
+        Box(Modifier.size(48.dp, 30.dp).background(track, CircleShape).padding(4.dp)) {
+            Box(Modifier.offset(x = offset).size(22.dp).background(if (value) c.onPrimary else c.onSurface, CircleShape))
+        }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Rail(value: Int, limits: IntRange, name: String, modifier: Modifier = Modifier, change: (Int) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val tick = feedback()
+    val progress = ((value - limits.first).toFloat() / (limits.last - limits.first)).coerceIn(0f, 1f)
+    Slider(value.toFloat(), { change(it.roundToInt()) }, modifier.semantics { contentDescription = name },
+        valueRange = limits.first.toFloat()..limits.last.toFloat(), onValueChangeFinished = tick,
+        thumb = {
+            Box(Modifier.size(23.dp).background(c.primary.copy(.18f), CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(16.dp).background(c.primary, CircleShape)
+                    .border(3.dp, c.onSurface, CircleShape))
+            }
+        }, track = {
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(c.onSurface.copy(.12f))) {
+                Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
+                    .background(Brush.horizontalGradient(listOf(c.primary.copy(.52f), c.primary))))
+            }
+        })
 }
 
 @Composable
 private fun Range(name: String, value: Int, limits: IntRange, label: String, change: (Int) -> Unit) {
     Column {
-        Row {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text(label, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            Text(label, color = MaterialTheme.colorScheme.primary, fontFamily = Digits, fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold)
         }
-        Slider(value.toFloat(), { change(it.roundToInt()) },
-            valueRange = limits.first.toFloat()..limits.last.toFloat())
+        Rail(value, limits, name, change = change)
+    }
+}
+
+@Composable
+private fun Swatches(o: Options) {
+    val c = MaterialTheme.colorScheme
+    val tick = feedback()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        listOf(Palette.OBSIDIAN, Palette.GLACIER, Palette.NEBULA, Palette.SOLAR, Palette.AURORA).forEach { p ->
+            val selected = o.palette == p
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).semantics {
+                this.selected = selected
+                role = Role.RadioButton
+            }.clickable {
+                tick()
+                o.accent = p.ordinal
+            }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.size(47.dp).border(2.dp, if (selected) c.primary else c.outlineVariant, CircleShape)
+                    .padding(5.dp).background(Brush.linearGradient(listOf(p.glow, p.edge, p.paper)), CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = Color(0xff091422))
+                }
+                Text(p.title, fontSize = 11.sp, color = if (selected) c.primary else c.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 
@@ -47,11 +116,27 @@ fun Preferences(m: Planner) {
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", "Waymark 1.3  ·  Changes save automatically")
-        FilledTonalButton(onClick = { m.dialog = "setup" }, modifier = Modifier.fillMaxWidth()) { Text("Mock location setup") }
+        Heading("Settings", "Waymark 2.0   /   Changes save automatically")
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .clickable { m.dialog = "setup" }.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Icons.Rounded.SatelliteAlt, null, tint = MaterialTheme.colorScheme.primary)
+            Text("Mock location setup", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            Icon(Icons.Rounded.ChevronRight, null)
+        }
         Group("Appearance") {
             Choices(listOf("System", "Light", "Dark"), o.theme) { o.theme = it }
-            Choices(listOf("Lagoon", "Iris", "Ember"), o.accent) { o.accent = it }
+            Swatches(o)
+            Toggle("AMOLED black in dark mode", o.oled) { o.oled = it }
+            Range("Panel opacity", o.opacity, 60..100, "${o.opacity}%") { o.opacity = it }
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                Range("Glass blur", o.frost, 0..30, if (o.frost == 0) "Off" else "${o.frost} dp") { o.frost = it }
+            Text("Animation speed", style = MaterialTheme.typography.bodyMedium)
+            Choices(listOf("Reduced", "Smooth", "Fast"), o.motion) { o.motion = it }
+            Toggle("Pulse the map marker", o.pulse) { o.pulse = it }
+        }
+        Group("General") {
             Choices(listOf("Kilometres", "Miles"), if (o.miles) 1 else 0) { o.miles = it == 1 }
             Toggle("Haptic feedback", o.haptics) { o.haptics = it }
             Toggle("Keep screen awake", o.keepAwake) { o.keepAwake = it }

@@ -123,7 +123,7 @@ internal fun DeviceLocationButton(renderer: VectorMap) {
         }
     }
 
-    Surface(shape = CircleShape, shadowElevation = 3.dp, color = MaterialTheme.colorScheme.surface) {
+    Glass(radius = 26) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             val here = current
             TextButton(onClick = {

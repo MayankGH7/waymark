@@ -73,21 +73,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val o = model.options
             val dark = when (o.theme) { 0 -> isSystemInDarkTheme(); 1 -> false; else -> true }
-            val accent = if (dark) listOf(0xff69e5c0, 0xffbdb4ff, 0xffffb47e)
-                else listOf(0xff006b58, 0xff5941ba, 0xffa33f0e)
-            val tint = if (dark) listOf(0xff13483e, 0xff403572, 0xff66341e)
-                else listOf(0xffc6f5e6, 0xffe9e2ff, 0xffffe3d2)
-            val base = if (dark) darkColorScheme(background = Color(0xff0e171c), surface = Color(0xff152127),
-                onSurface = Color(0xffe5eef0), onBackground = Color(0xffe5eef0),
-                onSurfaceVariant = Color(0xffb9caca), surfaceContainer = Color(0xff1b292f),
-                surfaceVariant = Color(0xff243339))
-            else lightColorScheme(background = Color(0xfff2f6f6), surface = Color.White,
-                onSurface = Color(0xff14272b), onBackground = Color(0xff14272b),
-                onSurfaceVariant = Color(0xff506368), surfaceContainer = Color(0xffedf3f3),
-                surfaceVariant = Color(0xffe7eeee))
-            val colors = base.copy(primary = Color(accent[o.accent]), onPrimary = if (dark) Color(0xff101719) else Color.White,
-                primaryContainer = Color(tint[o.accent]), onPrimaryContainer = Color(accent[o.accent]),
-                secondaryContainer = Color(tint[o.accent]), onSecondaryContainer = Color(accent[o.accent]))
             SideEffect {
                 if (o.keepAwake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -96,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            MaterialTheme(colorScheme = colors) { Waymark(model) }
+            Studio(o, dark) { Waymark(model) }
         }
     }
 }
@@ -182,24 +167,18 @@ private fun Waymark(m: Planner) {
     BackHandler(m.tab != 0 || previewing) {
         if (m.tab != 0) m.tab = 0 else m.stopPreview()
     }
-    Surface(color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            Box(Modifier.weight(1f)) {
-                Crossfade(m.tab, label = "Section") { page ->
-                    when (page) {
-                        0 -> Explore(m, path, track, entry, ::prepare)
-                        1 -> Saved(m, playing)
-                        else -> Preferences(m)
+    val c = MaterialTheme.colorScheme
+    Surface(color = c.background) {
+        Crossfade(m.tab, animationSpec = androidx.compose.animation.core.tween(o.duration), label = "Section") { page ->
+            if (page == 0) Explore(m, path, track, entry, ::prepare)
+            else Box(Modifier.fillMaxSize()) {
+                Contours()
+                Column(Modifier.fillMaxSize().safeDrawingPadding(),
+                    horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f).widthIn(max = 680.dp)) {
+                        if (page == 1) Saved(m, playing) else Preferences(m)
                     }
-                }
-            }
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface, windowInsets = WindowInsets(0),
-                modifier = Modifier.height(70.dp)) {
-                listOf("Map" to Icons.Rounded.Map, "Saved" to Icons.Rounded.Bookmarks,
-                    "Settings" to Icons.Rounded.Tune).forEachIndexed { i, (name, icon) ->
-                    NavigationBarItem(selected = m.tab == i, onClick = { m.tab = i },
-                        icon = { BadgedBox(badge = { if (i == 0 && playing) Badge() }) { Icon(icon, null) } },
-                        label = { Text(name, fontWeight = FontWeight.Medium) })
+                    Dock(m, playing, Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                 }
             }
         }

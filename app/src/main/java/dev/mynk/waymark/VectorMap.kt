@@ -74,6 +74,7 @@ private fun Style.nightPalette() {
 }
 
 private class RouteLayers(style: Style, ink: Int) {
+    private val halo = CircleLayer("waymark-halo", "waymark-pin")
     private val route = GeoJsonSource("waymark-route")
     private val stops = GeoJsonSource("waymark-stops")
     private val device = GeoJsonSource("waymark-device")
@@ -95,14 +96,24 @@ private class RouteLayers(style: Style, ink: Int) {
         stroke("waymark-track", 4.5f, ink)
         style.addLayer(CircleLayer("waymark-waypoints", stops.id).withProperties(
             circleRadius(4f), circleColor(Color.WHITE), circleStrokeColor(ink), circleStrokeWidth(2f)))
-        style.addLayer(CircleLayer("waymark-halo", pin.id).withProperties(
-            circleRadius(22f), circleColor(ink), circleOpacity(.18f)))
+        style.addLayer(halo.withProperties(
+            circleRadius(20f), circleColor(ink), circleOpacity(.17f),
+            circleStrokeColor(ink), circleStrokeWidth(1.3f), circleStrokeOpacity(.64f)))
         style.addLayer(CircleLayer("waymark-center", pin.id).withProperties(
             circleRadius(8f), circleColor(ink), circleStrokeColor(Color.WHITE), circleStrokeWidth(3f)))
         style.addLayer(CircleLayer("waymark-you-halo", device.id).withProperties(
             circleRadius(21f), circleColor("#4285f4"), circleOpacity(.2f)))
         style.addLayer(CircleLayer("waymark-you", device.id).withProperties(
             circleRadius(7f), circleColor("#246bea"), circleStrokeColor(Color.WHITE), circleStrokeWidth(2.5f)))
+    }
+
+    fun breathe(out: Boolean, duration: Long) {
+        val transition = TransitionOptions(duration, 0L)
+        halo.setCircleRadiusTransition(transition)
+        halo.setCircleOpacityTransition(transition)
+        halo.setCircleStrokeOpacityTransition(transition)
+        halo.setProperties(circleRadius(if (out) 26f else 16f),
+            circleOpacity(if (out) .08f else .28f), circleStrokeOpacity(if (out) .22f else .74f))
     }
 
     fun showDevice(point: Point?) {
@@ -141,6 +152,31 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         .rotateGesturesEnabled(false).tiltGesturesEnabled(false).compassEnabled(false)
         .foregroundLoadColor(Color.TRANSPARENT))
     private var map: MapLibreMap? = null
+    private var edges = IntArray(4)
+    private var out = false
+    private val pulse = object : Runnable {
+        override fun run() {
+            if (!active || disposed || options.motion == 0 || !options.pulse ||
+                !android.animation.ValueAnimator.areAnimatorsEnabled()) return
+            val duration = if (options.motion == 2) 950L else 1550L
+            out = !out
+            layers?.breathe(out, duration)
+            view.postDelayed(this, duration + 100)
+        }
+    }
+
+    fun insets(left: Int, top: Int, right: Int, bottom: Int) {
+        edges = intArrayOf(left, top, right, bottom)
+        map?.let { applyInsets(it) }
+    }
+
+    private fun applyInsets(ready: MapLibreMap) {
+        if (view.width <= edges[0] + edges[2] || view.height <= edges[1] + edges[3]) return
+        val padded = CameraPosition.Builder(ready.cameraPosition)
+            .padding(edges.map { it.toDouble() }.toDoubleArray()).build()
+        ready.moveCamera(CameraUpdateFactory.newCameraPosition(padded))
+    }
+
     private var layers: RouteLayers? = null
     private var disposed = false
     private var active = false
@@ -181,6 +217,7 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         view.getMapAsync { ready ->
             if (disposed) return@getMapAsync
             map = ready
+            applyInsets(ready)
             if (devicePoint != null) {
                 ready.moveCamera(CameraUpdateFactory.newLatLngZoom(devicePoint!!.latLng(), 16.0))
             } else if ((following && !pausedFollow) || pendingFocus) {
@@ -223,8 +260,10 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
             // Leave the camera still through small updates. Pan before the pin reaches an edge.
             val ready = map ?: return
             val pixel = ready.projection.toScreenLocation(point.latLng())
-            if (pixel.x !in view.width * .27f..view.width * .73f ||
-                pixel.y !in view.height * .32f..view.height * .72f) {
+            val width = view.width - edges[0] - edges[2]
+            val height = view.height - edges[1] - edges[3]
+            if (pixel.x - edges[0] !in width * .24f..width * .76f ||
+                pixel.y - edges[1] !in height * .22f..height * .74f) {
                 if (!trackingMove) move(CameraUpdateFactory.newLatLng(point.latLng()))
             }
         }
@@ -262,10 +301,10 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
     private var trackingMove = false
     private fun move(update: CameraUpdate) {
         val ready = map ?: return
-        if (!options.animate) ready.moveCamera(update)
+        if (!options.animate || options.duration == 0) ready.moveCamera(update)
         else {
             trackingMove = true
-            ready.easeCamera(update, 320, object : MapLibreMap.CancelableCallback {
+            ready.easeCamera(update, options.duration, object : MapLibreMap.CancelableCallback {
                 override fun onFinish() { trackingMove = false }
                 override fun onCancel() { trackingMove = false }
             })
@@ -294,9 +333,9 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         if (path.size < 2 || view.width == 0 || view.height == 0) return
         val bounds = LatLngBounds.Builder().includes(path.map { it.latLng() }).build()
         val pad = (view.resources.displayMetrics.density * 48).toInt()
-            .coerceAtMost(minOf(view.width, view.height) / 5)
+            .coerceAtMost(minOf(view.width - edges[0] - edges[2], view.height - edges[1] - edges[3]).coerceAtLeast(0) / 5)
         if (playing) pausedFollow = true
-        move(CameraUpdateFactory.newLatLngBounds(bounds, pad, pad * 2, pad, pad))
+        move(CameraUpdateFactory.newLatLngBounds(bounds, edges[0] + pad, edges[1] + pad, edges[2] + pad, edges[3] + pad))
     }
 
     private fun rememberCamera() {
@@ -311,10 +350,10 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         if (!disposed && !started) { view.onStart(); started = true }
     }
     override fun onResume(owner: LifecycleOwner) {
-        if (!disposed && !active) { view.onResume(); active = true }
+        if (!disposed && !active) { view.onResume(); active = true; view.post(pulse) }
     }
     override fun onPause(owner: LifecycleOwner) {
-        if (active) { view.onPause(); active = false }
+        if (active) { view.removeCallbacks(pulse); view.onPause(); active = false }
     }
     override fun onStop(owner: LifecycleOwner) {
         if (started) { view.onStop(); started = false }

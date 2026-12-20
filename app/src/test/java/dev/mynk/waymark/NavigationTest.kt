@@ -45,9 +45,43 @@ class NavigationTest {
         onNodeWithText("Preview").assertIsEnabled()
         onNodeWithText("Settings").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         onNodeWithText("Dark").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        onNodeWithText("Iris").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        onNodeWithText("Iris").assertIsDisplayed()
+        onNodeWithText("Nebula").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        onNodeWithText("Nebula").assertIsDisplayed()
         runOnIdle { org.junit.Assert.assertEquals(1, plan.options.accent) }
         Unit
+    }
+
+    @Test fun appearancePersists() = with(screen) {
+        val click = androidx.compose.ui.semantics.SemanticsActions.OnClick
+        onNodeWithText("Settings").performSemanticsAction(click)
+        onNodeWithText("Aurora").performSemanticsAction(click)
+        onNodeWithText("AMOLED black in dark mode").performSemanticsAction(click)
+        onNodeWithText("Reduced").performSemanticsAction(click)
+        onNodeWithText("Pulse the map marker").performSemanticsAction(click)
+        onNodeWithContentDescription("Glass blur").performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(0f) }
+        runOnIdle {
+            val saved = Options(activity)
+            org.junit.Assert.assertEquals(Palette.AURORA, saved.palette)
+            org.junit.Assert.assertTrue(saved.oled)
+            org.junit.Assert.assertEquals(0, saved.duration)
+            org.junit.Assert.assertFalse(saved.pulse)
+            org.junit.Assert.assertEquals(0, saved.frost)
+        }
+    }
+
+    @Test fun collapsedPanelCanRestoreRouteEditor() = with(screen) {
+        val click = androidx.compose.ui.semantics.SemanticsActions.OnClick
+        onNodeWithText("Route").performSemanticsAction(click)
+        onNodeWithText("Add point").performSemanticsAction(click)
+        onNodeWithContentDescription("Expand map").performSemanticsAction(click)
+        onNodeWithText("Add point").assertDoesNotExist()
+        onNodeWithText("Controls").performSemanticsAction(click)
+        onNodeWithText("Add point").assertIsDisplayed()
+        runOnIdle {
+            val plan = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+            org.junit.Assert.assertEquals(1, plan.mode)
+            org.junit.Assert.assertEquals(1, plan.stops.size)
+        }
     }
 }

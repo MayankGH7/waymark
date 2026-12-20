@@ -1,5 +1,17 @@
 # Waymark changelog
 
+## 2.0.0
+
+- The map now fills the screen. Drag the panel handle down for more room, then swipe up on Controls or tap the expand button to bring it back. In landscape, the controls sit beside the map.
+- Choose Obsidian, Glacier, Nebula, Solar or Aurora in Settings. Pick a light, dark or system appearance and optionally use pure black backgrounds in dark mode.
+- Adjust glass opacity, blur intensity on supported Android 12+ devices, animation speed, haptics and the marker pulse. Set blur to zero for a lighter rendering load.
+- New playback controls keep progress, coordinates and speed together. Stop is still available with the panel collapsed.
+- Saved, search and settings share a new visual style with custom controls, Space Grotesk headings and JetBrains Mono readouts.
+
+### Updating
+
+Install this APK directly over the signed 1.3.0 release. The app keeps your saved places, routes, mock position and existing settings. Preview remains a separate installation. To move its saved entries, use Export JSON in Preview and Import JSON in Waymark.
+
 ## 1.3.0
 
 - Start typing a place, address, postcode or landmark to see suggestions. Tap a result to move the pin.

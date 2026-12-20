@@ -3,6 +3,12 @@ package dev.mynk.waymark
 import android.content.*
 import android.os.SystemClock
 import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -13,7 +19,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,25 +27,8 @@ import kotlinx.coroutines.*
 import kotlin.math.roundToInt
 
 @Composable
-fun Choices(labels: List<String>, selected: Int, change: (Int) -> Unit) {
-    val c = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clip(CircleShape).background(c.surfaceVariant).padding(4.dp)) {
-        labels.forEachIndexed { i, label ->
-            val active = selected == i
-            val color by animateColorAsState(if (active) c.primary else c.surfaceVariant, label = "Selection")
-            Box(Modifier.weight(1f).clip(CircleShape).background(color)
-                .clickable { change(i) }.heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
-                Text(label, color = if (active) c.onPrimary else c.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-            }
-        }
-    }
-}
-
-@Composable
 fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: (Entry) -> Unit) {
     val ctx = LocalContext.current
-    val feedback = LocalHapticFeedback.current
     val o = m.options
     val c = MaterialTheme.colorScheme
     val session = Playback.session
@@ -62,150 +50,213 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
             if (action == "stop") m.stopPreview() else m.previewPaused = !m.previewPaused
         } else ctx.startService(Intent(ctx, Simulator::class.java).setAction(action))
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth > 640.dp && maxWidth > maxHeight
-        val maxPanel = if (wide) maxHeight else maxHeight * 0.55f
-        @Composable fun atlas(modifier: Modifier) {
-            Box(modifier) {
-                MapPanel(m, session?.entry?.points ?: path, cursor, playing) { point ->
-                    if (!playing && !loading) {
-                        m.selected = point
-                        if (o.haptics) feedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    val tick = feedback()
+    val haze = rememberHazeState(blurEnabled = android.os.Build.VERSION.SDK_INT >= 31 && o.frost > 0)
+    val density = LocalDensity.current
+    val insets = WindowInsets.safeDrawing.asPaddingValues()
+    val nav = insets.calculateBottomPadding()
+    val top = insets.calculateTopPadding()
+    val left = insets.calculateLeftPadding(LocalLayoutDirection.current)
+    val right = insets.calculateRightPadding(LocalLayoutDirection.current)
+    fun togglePanel() { tick(); expanded = !expanded }
+    val frosted = android.os.Build.VERSION.SDK_INT >= 31 && o.frost > 0 && LocalView.current.isHardwareAccelerated
+    CompositionLocalProvider(LocalGlass provides if (frosted) haze else null) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth > 660.dp && maxWidth > maxHeight
+            val side = if (wide && !expanded) 348.dp else 0.dp
+            val space = maxHeight - nav - top
+            val maxPanel = if (wide) space - 88.dp else (space * .55f).coerceAtMost(space - 216.dp)
+            var covered by remember(wide) { mutableStateOf(302.dp) }
+            val bottom = nav + if (wide && !expanded) 4.dp else covered
+            MapPanel(m, session?.entry?.points ?: path, cursor, playing,
+                PaddingValues(start = left, top = top + 74.dp, end = right + side, bottom = bottom)) { point ->
+                if (!playing && !loading) {
+                    m.selected = point
+                    tick()
+                }
+            }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                c.background.copy(.72f), Color.Transparent), endY = with(density) { (top + 86.dp).toPx() })))
+            Row(Modifier.padding(insets).padding(end = side).padding(horizontal = 14.dp, vertical = 12.dp)
+                .align(Alignment.TopCenter).widthIn(max = 620.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Glass(Modifier.weight(1f), radius = 28, blur = true) {
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !playing && !loading) {
+                        tick(); m.dialog = "search"
+                    }.height(54.dp).padding(start = 16.dp, end = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        Icon(if (playing) Icons.Rounded.Sensors else Icons.Rounded.Search,
+                            if (playing) null else "Place or coordinates", Modifier.size(22.dp), tint = c.primary)
+                        Text(when {
+                            previewing -> "Preview only"
+                            playing -> if (paused) "Playback paused" else "Mock GPS live"
+                            else -> "Search places"
+                        }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Surface(Modifier.padding(14.dp).fillMaxWidth(), CircleShape, shadowElevation = 5.dp) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 5.dp)) {
-                        Row(Modifier.weight(1f).clickable(enabled = !playing && !loading) { m.dialog = "search" }
-                            .heightIn(min = 56.dp).padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(if (playing) Icons.Rounded.Sensors else Icons.Rounded.Search, null, tint = c.primary)
-                            Text(when {
-                                previewing -> "Preview only · 20 s max"
-                                playing -> "Mock location active"
-                                else -> "Place or coordinates"
-                            }, Modifier.weight(1f), color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Glass(radius = 28) {
+                    Row(Modifier.height(54.dp).padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { tick(); layers = true }) {
+                            Icon(Icons.Rounded.Layers, "Map styles", Modifier.size(21.dp))
                         }
-                        IconButton(onClick = { layers = true }) {
-                            Icon(Icons.Rounded.Layers, "Map styles", tint = c.primary)
-                        }
-                        IconButton(onClick = { expanded = !expanded }) {
+                        VerticalDivider(Modifier.height(19.dp))
+                        IconButton(onClick = ::togglePanel) {
                             Icon(if (expanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                                if (expanded) "Show controls" else "Expand map")
-                        }
-                    }
-                }
-                if (expanded && playing) {
-                    Button(onClick = { control("stop") },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 46.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = c.error)) {
-                        Icon(Icons.Rounded.Stop, null)
-                        Text("Stop")
-                    }
-                }
-            }
-        }
-        @Composable fun panel(modifier: Modifier) {
-            Surface(modifier.heightIn(max = maxPanel), color = c.surface) {
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!playing) Choices(listOf("Point", "Route", "Circle"), m.mode) {
-                        if (!loading) m.mode = it
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(when {
-                                paused -> "PAUSED"
-                                previewing -> "PREVIEW  /  NO GPS OUTPUT"
-                                playing -> "LIVE  /  MOCK GPS"
-                                m.mode == 1 -> "${path.size} POINTS  /  ${distanceLabel(track?.length ?: 0.0, o.miles)}"
-                                m.mode == 2 -> "CENTRE  /  ${distanceLabel(track?.length ?: 0.0, o.miles)} LOOP"
-                                else -> "SELECTED LOCATION"
-                            }, style = MaterialTheme.typography.labelSmall, color = c.primary,
-                                fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                            Text(cursor.label(), fontSize = 19.sp, fontWeight = FontWeight.SemiBold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        IconButton(onClick = {
-                            ctx.getSystemService(android.content.ClipboardManager::class.java)
-                                .setPrimaryClip(ClipData.newPlainText("Coordinates", cursor.label()))
-                            ctx.message("Coordinates copied")
-                        }) { Icon(Icons.Rounded.ContentCopy, "Copy coordinates", Modifier.size(20.dp)) }
-                        if (!playing) IconButton(enabled = valid && !loading, onClick = { m.dialog = "save" }) {
-                            Icon(Icons.Rounded.BookmarkAdd, "Save", tint = if (valid) c.primary else c.outline)
-                        }
-                    }
-                    if (!playing && m.mode == 1) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            FilledTonalButton(onClick = {
-                                m.stops = m.stops + m.selected
-                                m.original = null
-                            }, enabled = !loading && m.stops.size < 5000 && m.selected != m.stops.lastOrNull(),
-                                modifier = Modifier.weight(1f), contentPadding = PaddingValues(5.dp)) {
-                                Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
-                                Text("Add point")
-                            }
-                            IconButton(onClick = {
-                                m.stops = m.original ?: m.stops.dropLast(1); m.original = null
-                            }, enabled = (path.isNotEmpty() || m.original != null) && !loading) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo") }
-                            IconButton(onClick = { m.stops = m.stops.reversed(); m.original = null },
-                                enabled = valid && !loading) { Icon(Icons.Rounded.SwapHoriz, "Reverse route") }
-                            IconButton(onClick = { roadDialog = true },
-                                enabled = o.online && path.size in 2..25 && !loading) { Icon(Icons.AutoMirrored.Rounded.AltRoute, "Follow roads") }
-                            IconButton(onClick = { m.original = m.stops; m.stops = emptyList() },
-                                enabled = path.isNotEmpty() && !loading) { Icon(Icons.Rounded.Clear, "Clear route") }
-                        }
-                        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                        else if (!valid) Text("Tap the map, then add each point. Add at least two.", style = MaterialTheme.typography.bodySmall)
-                    }
-                    if (!playing && m.mode == 2) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Radius · ${distanceLabel(o.radius.toDouble(), o.miles)}", style = MaterialTheme.typography.labelLarge)
-                            Spacer(Modifier.width(12.dp))
-                            Slider(o.radius.toFloat(), { o.radius = (it / 25).roundToInt() * 25 },
-                                valueRange = 25f..5000f, modifier = Modifier.weight(1f))
-                        }
-                    }
-                    if (session != null && Playback.signal.isNotEmpty()) {
-                        Text(Playback.signal, style = MaterialTheme.typography.labelMedium,
-                            color = if (Playback.signal == "Google location live") c.primary else c.onSurfaceVariant)
-                    }
-                    if (playing && route) LinearProgressIndicator(progress = { fix?.fraction ?: 0f },
-                        modifier = Modifier.fillMaxWidth())
-                    if (!playing) {
-                        Row(Modifier.fillMaxWidth().clickable { m.tab = 2 }, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Tune, null, Modifier.size(17.dp), tint = c.primary)
-                            Spacer(Modifier.width(7.dp))
-                            Text(if (route) "${o.speedText}   ·   ${if (o.loop) "Loop" else "Once"}   ·   ${o.tickMs} ms"
-                                else "±${o.accuracy} m   ·   Altitude ${o.altitude} m   ·   ${o.tickMs} ms",
-                                style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (playing) {
-                            if (route) FilledTonalButton(onClick = { control("toggle") }, Modifier.weight(1f).heightIn(min = 50.dp)) {
-                                Text(if (paused) "Resume" else "Pause")
-                            }
-                            Button(onClick = { control("stop") }, Modifier.weight(1f).heightIn(min = 50.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = c.error)) {
-                                Icon(Icons.Rounded.Stop, null); Text("Stop")
-                            }
-                        } else {
-                            if (route) OutlinedButton(enabled = valid && !loading,
-                                onClick = { m.preview = track!!.at(0.0, false) }, modifier = Modifier.heightIn(min = 50.dp)) {
-                                Text("Preview")
-                            }
-                            Button(enabled = valid && !loading, onClick = { entry?.let(start) },
-                                modifier = Modifier.weight(1f).heightIn(min = 50.dp), contentPadding = PaddingValues(8.dp)) {
-                                Icon(Icons.Rounded.PlayArrow, null)
-                                Text(if (route) "Start route" else "Start simulation", fontWeight = FontWeight.Bold)
-                            }
+                                if (expanded) "Show controls" else "Expand map", Modifier.size(23.dp))
                         }
                     }
                 }
             }
+
+            var travel by remember { mutableFloatStateOf(0f) }
+            val handle = Modifier.pointerInput(expanded) {
+                detectVerticalDragGestures(
+                    onDragCancel = { travel = 0f },
+                    onDragEnd = {
+                        if (travel > 34.dp.toPx() || travel < -24.dp.toPx()) togglePanel()
+                        travel = 0f
+                    }
+                ) { event, amount ->
+                    event.consume()
+                    travel = (travel + amount).coerceIn(if (expanded) -80.dp.toPx() else 0f,
+                        if (expanded) 0f else 122.dp.toPx())
+                }
+            }
+            Column(Modifier.align(if (wide && !expanded) Alignment.BottomEnd else Alignment.BottomCenter)
+                .padding(insets).widthIn(max = if (wide && !expanded) side else 525.dp).fillMaxWidth()
+                .onSizeChanged { covered = with(density) { it.height.toDp() } }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (expanded) {
+                    Glass(Modifier.offset { IntOffset(0, travel.roundToInt()) }.then(handle), radius = 30) {
+                        Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = ::togglePanel) {
+                                Icon(Icons.Rounded.KeyboardArrowUp, null)
+                                Text(if (playing) "Playback" else "Controls")
+                            }
+                            if (playing) TextButton(onClick = { control("stop") }) {
+                                Icon(Icons.Rounded.Stop, null, tint = c.error)
+                                Text("Stop", color = c.error)
+                            }
+                        }
+                    }
+                } else {
+                    Glass(Modifier.fillMaxWidth().heightIn(max = maxPanel.coerceAtLeast(100.dp))
+                        .offset { IntOffset(0, travel.roundToInt()) }, radius = 30, blur = true) {
+                        Column(Modifier.fillMaxWidth().animateContentSize(tween(o.duration))
+                            .verticalScroll(rememberScrollState()).padding(horizontal = 15.dp).padding(bottom = 15.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.fillMaxWidth().height(23.dp).then(handle)
+                                .clickable(onClickLabel = "Collapse panel", onClick = ::togglePanel),
+                                contentAlignment = Alignment.Center) {
+                                Box(Modifier.width(38.dp).height(4.dp).background(c.onSurface.copy(.30f), CircleShape))
+                            }
+                            if (!playing) Choices(listOf("Point", "Route", "Circle"), m.mode,
+                                listOf(Icons.Rounded.Place, Icons.Rounded.Route, Icons.Rounded.Radar)) {
+                                if (!loading) m.mode = it
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Caption(when {
+                                        paused -> "Paused"
+                                        previewing -> "Preview  /  no GPS output"
+                                        playing -> "Live  /  mock GPS"
+                                        m.mode == 1 -> "${path.size} points  /  ${distanceLabel(track?.length ?: 0.0, o.miles)}"
+                                        m.mode == 2 -> "Centre  /  ${distanceLabel(track?.length ?: 0.0, o.miles)} loop"
+                                        else -> "Selected pin"
+                                    })
+                                    Text(cursor.label(), fontFamily = Digits, fontSize = 16.sp,
+                                        fontWeight = FontWeight.SemiBold, letterSpacing = (-.55).sp,
+                                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                IconButton(onClick = {
+                                    ctx.getSystemService(android.content.ClipboardManager::class.java)
+                                        .setPrimaryClip(ClipData.newPlainText("Coordinates", cursor.label()))
+                                    ctx.message("Coordinates copied")
+                                }) { Icon(Icons.Rounded.ContentCopy, "Copy coordinates", Modifier.size(19.dp), tint = c.onSurfaceVariant) }
+                                if (!playing) IconButton(enabled = valid && !loading, onClick = { tick(); m.dialog = "save" }) {
+                                    Icon(Icons.Rounded.BookmarkAdd, "Save", tint = if (valid) c.primary else c.outline)
+                                }
+                            }
+                            if (!playing && m.mode == 1) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    FilledTonalButton(onClick = {
+                                        m.stops = m.stops + m.selected
+                                        m.original = null
+                                    }, enabled = !loading && m.stops.size < 5000 && m.selected != m.stops.lastOrNull(),
+                                        modifier = Modifier.weight(1f), contentPadding = PaddingValues(5.dp)) {
+                                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                                        Text("Add point")
+                                    }
+                                    IconButton(onClick = {
+                                        m.stops = m.original ?: m.stops.dropLast(1); m.original = null
+                                    }, enabled = (path.isNotEmpty() || m.original != null) && !loading) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo") }
+                                    IconButton(onClick = { m.stops = m.stops.reversed(); m.original = null },
+                                        enabled = valid && !loading) { Icon(Icons.Rounded.SwapHoriz, "Reverse route") }
+                                    IconButton(onClick = { roadDialog = true },
+                                        enabled = o.online && path.size in 2..25 && !loading) { Icon(Icons.AutoMirrored.Rounded.AltRoute, "Follow roads") }
+                                    IconButton(onClick = { m.original = m.stops; m.stops = emptyList() },
+                                        enabled = path.isNotEmpty() && !loading) { Icon(Icons.Rounded.Clear, "Clear route") }
+                                }
+                                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                else if (!valid) Text("Tap the map, then add each point. Add at least two.", style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (!playing && m.mode == 2) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Radius · ${distanceLabel(o.radius.toDouble(), o.miles)}", style = MaterialTheme.typography.labelLarge)
+                                    Spacer(Modifier.width(12.dp))
+                                    Rail(o.radius / 25, 1..200, "Radius", Modifier.weight(1f)) {
+                                        o.radius = it * 25
+                                    }
+                                }
+                            }
+                            if (session != null && Playback.signal.isNotEmpty()) {
+                                Text(Playback.signal, style = MaterialTheme.typography.labelMedium,
+                                    color = if (Playback.signal == "Google location live") c.primary else c.onSurfaceVariant)
+                            }
+                            if (playing && route) {
+                                val percent = (fix?.fraction ?: 0f).coerceIn(0f, 1f)
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    val speed = (session?.options ?: o).speedText
+                                    Text(if (paused) "Paused" else if (previewing) "Preview · 20 s max" else speed,
+                                        fontFamily = Digits, fontWeight = FontWeight.SemiBold, color = c.primary)
+                                    Text("${(percent * 100).roundToInt()}%", fontFamily = Digits, fontSize = 13.sp)
+                                }
+                                LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth(),
+                                    trackColor = c.onSurface.copy(.12f))
+                            }
+                            if (!playing) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { m.tab = 2 }
+                                    .padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Rounded.Tune, null, Modifier.size(16.dp), tint = c.primary)
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(if (route) "${o.speedText}    ·    ${if (o.loop) "Loop" else "Once"}    ·    ${o.tickMs} ms"
+                                        else "±${o.accuracy} m    ·    Alt ${o.altitude} m    ·    ${o.tickMs} ms",
+                                        style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (playing) {
+                                    if (route) Action(if (paused) "Resume" else "Pause",
+                                        if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                        Modifier.weight(1f)) { control("toggle") }
+                                    Action("Stop", Icons.Rounded.Stop, Modifier.weight(1f), danger = true) { control("stop") }
+                                } else {
+                                    if (route) Action("Preview", Icons.Rounded.Visibility, Modifier.weight(.88f),
+                                        valid && !loading, secondary = true) { m.preview = track!!.at(0.0, false) }
+                                    Action(if (route) "Start route" else "Start simulation", Icons.Rounded.PlayArrow,
+                                        Modifier.weight(1.15f), valid && !loading) { entry?.let(start) }
+                                }
+                            }
+                        }
+                    }
+                    Dock(m, playing)
+                }
+            }
         }
-        if (wide) Row { atlas(Modifier.weight(1f).fillMaxHeight()); if (!expanded) panel(Modifier.width(345.dp)) }
-        else Column { atlas(Modifier.weight(1f).fillMaxWidth()); if (!expanded) panel(Modifier.fillMaxWidth()) }
     }
     if (layers) AlertDialog(onDismissRequest = { layers = false }, title = { Text("Map style") },
         text = {

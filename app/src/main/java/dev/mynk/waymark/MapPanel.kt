@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
@@ -27,23 +29,31 @@ fun MapChoices(options: Options) {
 
 @Composable
 fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean,
-             onSelect: (Point) -> Unit) {
+             padding: PaddingValues, onSelect: (Point) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val o = model.options
     val dark = MaterialTheme.colorScheme.background.luminance() < .5f
     val base = BaseMap.resolve(o.baseMap, dark)
-    val ink = if (base == BaseMap.NIGHT) listOf(0xff5fe6ca, 0xffc0afff, 0xffffa369)
-        else listOf(0xff007360, 0xff6339c2, 0xffb23c0d)
-    val color = Color(ink[o.accent]).toArgb()
+    val color = (if (base == BaseMap.NIGHT) o.palette.glow else o.palette.paper).toArgb()
     val renderer = remember(context, owner, o.online) { createMap(context, model, cursor) }
     var credits by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val start = with(density) { padding.calculateLeftPadding(direction).roundToPx() }
+        val end = with(density) { padding.calculateRightPadding(direction).roundToPx() }
+        val top = with(density) { padding.calculateTopPadding().roundToPx() }
+        val bottom = with(density) { padding.calculateBottomPadding().roundToPx() }
+        val haze = LocalGlass.current
+        val source = if (haze == null) Modifier else Modifier.hazeSource(haze)
         if (renderer == null) {
-            Text("Map renderer unavailable. Enter coordinates above.", Modifier.align(Alignment.Center).padding(28.dp))
+            Box(Modifier.fillMaxSize().then(source).padding(padding), contentAlignment = Alignment.Center) {
+                Text("Map renderer unavailable. Enter coordinates above.", Modifier.padding(28.dp))
+            }
             return@Box
         }
-        key(renderer) { AndroidView(factory = { renderer.view }, modifier = Modifier.fillMaxSize()) }
+        key(renderer) { AndroidView(factory = { renderer.view }, modifier = Modifier.fillMaxSize().then(source)) }
         DisposableEffect(renderer, owner) {
             owner.lifecycle.addObserver(renderer)
             onDispose {
@@ -55,44 +65,50 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
             renderer.tap = onSelect
             renderer.update(base, color, trace, cursor, playing)
         }
-        if (renderer.loading && !renderer.failed) {
-            LinearProgressIndicator(Modifier.align(Alignment.TopCenter).padding(top = 76.dp).width(108.dp))
+        LaunchedEffect(renderer, start, top, end, bottom) {
+            // Wait for a moving tray to settle before re-padding the camera.
+            kotlinx.coroutines.delay(65)
+            renderer.insets(start, top, end, bottom)
         }
-        if (renderer.failed) {
-            Surface(Modifier.align(Alignment.TopCenter).padding(top = 76.dp), shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface) {
-                TextButton(onClick = { if (o.online) renderer.retry() else model.tab = 2 }) {
-                    Text(if (o.online) "Map unavailable · Retry" else "No cached map · Settings")
-                }
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 3.dp)) {
+            if (renderer.loading && !renderer.failed) {
+                LinearProgressIndicator(Modifier.align(Alignment.TopCenter).width(108.dp))
             }
-        }
-        Column(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (trace.size > 1) Surface(shape = CircleShape, shadowElevation = 3.dp) {
-                IconButton(onClick = renderer::fit) { Icon(Icons.Rounded.CropFree, "Fit route") }
-            }
-            Surface(shape = RoundedCornerShape(25.dp), shadowElevation = 3.dp) {
-                Column {
-                    IconButton(onClick = { renderer.zoom(1.0) }) { Icon(Icons.Rounded.Add, "Zoom in") }
-                    IconButton(onClick = renderer::recenter) {
-                        Icon(if (renderer.pausedFollow) Icons.Rounded.GpsNotFixed else Icons.Rounded.GpsFixed,
-                            "Centre on selection", tint = MaterialTheme.colorScheme.primary)
+            if (renderer.failed) {
+                Surface(Modifier.align(Alignment.TopStart), shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+                    TextButton(onClick = { if (o.online) renderer.retry() else model.tab = 2 }) {
+                        Text(if (o.online) "Map unavailable · Retry" else "No cached map · Settings")
                     }
-                    IconButton(onClick = { renderer.zoom(-1.0) }) { Icon(Icons.Rounded.Remove, "Zoom out") }
                 }
             }
-        }
-        Column(Modifier.align(Alignment.BottomStart).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!playing && model.tab == 0) DeviceLocationButton(renderer)
-            if (renderer.pausedFollow && playing && o.follow) {
-                FilledTonalButton(onClick = renderer::recenter) { Text("Resume follow") }
+            val compact = maxHeight < 238.dp
+            Column(Modifier.align(Alignment.CenterEnd).padding(bottom = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (trace.size > 1) Glass(radius = 26) {
+                    IconButton(onClick = renderer::fit) { Icon(Icons.Rounded.CropFree, "Fit route", Modifier.size(21.dp)) }
+                }
+                Glass(radius = 26) {
+                    Column {
+                        if (!compact) IconButton(onClick = { renderer.zoom(1.0) }) { Icon(Icons.Rounded.Add, "Zoom in") }
+                        IconButton(onClick = renderer::recenter) {
+                            Icon(if (renderer.pausedFollow) Icons.Rounded.GpsNotFixed else Icons.Rounded.GpsFixed,
+                                "Centre on selection", tint = MaterialTheme.colorScheme.primary)
+                        }
+                        if (!compact) IconButton(onClick = { renderer.zoom(-1.0) }) { Icon(Icons.Rounded.Remove, "Zoom out") }
+                    }
+                }
             }
-            Surface(Modifier.clickable { credits = true }, CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = .94f)) {
-                Text((if (o.online) "" else "Offline · ") + "OpenFreeMap · © OpenMapTiles · © OpenStreetMap",
-                    Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                    style = MaterialTheme.typography.labelSmall)
+            Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!playing && model.tab == 0) DeviceLocationButton(renderer)
+                if (renderer.pausedFollow && playing && o.follow) {
+                    FilledTonalButton(onClick = renderer::recenter) { Text("Resume follow") }
+                }
+                Surface(Modifier.clickable { credits = true }, CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = .90f)) {
+                    Text((if (o.online) "" else "Offline · ") + "OpenFreeMap · © OpenMapTiles · © OpenStreetMap",
+                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp), fontSize = 10.sp,
+                        style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }

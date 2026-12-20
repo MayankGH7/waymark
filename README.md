@@ -2,6 +2,12 @@
 
 An Android mock-location app written in Kotlin with Jetpack Compose and Material 3. Plan a test on the map, preview it, then use Android’s test providers to publish location fixes. Works on Android 8.0 (API 26) and later.
 
+## The Waymark 2 interface
+
+Drag down on the handle above the mode selector or tap the expand icon. Tap Controls or swipe up on it to reopen the tray. During a session the collapsed view still offers Stop. Rotate a wide phone to move the tray to the side. The map camera accounts for the space covered by the controls.
+
+In **Settings → Appearance**, choose Obsidian, Glacier, Nebula, Solar or Aurora. Adjust opacity and motion separately. Hardware-accelerated Android 12+ devices support filtered glass on the search bar and panel. Older devices and zero blur use translucent surfaces. The AMOLED setting applies to dark mode. Reduced motion disables the marker pulse, camera easing and custom layout transitions.
+
 ## First run
 
 1. Open **Settings → About phone** on the test device. If Developer options is hidden, tap **Build number** seven times. The label can differ by manufacturer.
@@ -45,7 +51,7 @@ Use the bookmark icon to save a selection. Under **Saved**, tap a place or route
 
 ## Settings
 
-- System, light or dark theme with Lagoon, Iris or Ember accents. Metric or imperial distance display, haptics and screen wake control.
+- System, light or dark appearance with five colour palettes. Metric or imperial distance display, haptics and screen wake control.
 - Speed from 1 to 180 km/h with walking, cycling and driving presets. Update every 0.5, 1, 2 or 5 seconds. Optional timer and loop.
 - Reported accuracy, altitude, random offset and optional network test provider alongside GPS.
 - Map zoom, animated centring, map style, camera follow and cached-only mode. History holds at most 20 sessions and can be cleared or disabled.
@@ -82,6 +88,9 @@ The original signing identity is in `waymark-release.pem` in Secure Files. Its p
 
 ### Device checks
 
+- Try changing palettes, opacity and blur. Check map gestures and the pulse at zero blur and maximum blur. Confirm Reduced motion and AMOLED survive a restart.
+- Collapse and reopen the controls during a preview. Check that Stop remains reachable. Repeat in landscape and with large system fonts.
+
 - Type a landmark name quickly, edit the last few letters, switch between Near map and Worldwide, and select a result. Disable online access and try saved names and decimal coordinates.
 
 - Tap My location while idle, confirm the blue dot and close it. The mock selection should stay unchanged. Online map requests can reveal the area being viewed, including when centring your real position.
@@ -98,5 +107,7 @@ The original signing identity is in `waymark-release.pem` in Secure Files. Its p
 - In cached-only mode, open saved items and preview a route without connectivity.
 
 ## Project
+
+Glass rendering uses [Haze](https://github.com/chrisbanes/haze). [Space Grotesk](https://github.com/google/fonts/tree/main/ofl/spacegrotesk) and [JetBrains Mono](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) ship with their SIL Open Font Licenses in [assets/licenses](app/src/main/assets/licenses).
 
 Original implementation under the [MIT license](LICENSE). Dependency licenses remain with their authors. See [reference analysis](ANALYSIS.md) for scope and differences.

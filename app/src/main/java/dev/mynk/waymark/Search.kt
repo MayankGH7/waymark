@@ -89,7 +89,7 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = c.surface) {
+    Surface(Modifier.fillMaxSize(), color = c.background) {
         Column(Modifier.safeDrawingPadding().imePadding().widthIn(max = 760.dp).padding(top = 10.dp)) {
             TextField(input, {
                 if (input != it) { submit = 0; input = it.take(180) }
@@ -102,7 +102,7 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
                 trailingIcon = { if (input.isNotEmpty()) IconButton(onClick = {
                     input = ""; submit = 0; focus.requestFocus(); keyboard?.show()
                 }) { Icon(Icons.Rounded.Close, "Clear search") } },
-                shape = RoundedCornerShape(26.dp), singleLine = true,
+                shape = RoundedCornerShape(20.dp), singleLine = true,
                 colors = TextFieldDefaults.colors(focusedContainerColor = c.surfaceContainer,
                     unfocusedContainerColor = c.surfaceContainer,
                     focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -110,12 +110,9 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { searchNow() }))
             if (online && !numeric && coordinate == null) {
-                Row(Modifier.padding(start = 16.dp, top = 4.dp, end = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(near, { near = true }, { Text("Near map") },
-                        leadingIcon = { Icon(Icons.Rounded.NearMe, null, Modifier.size(17.dp)) })
-                    FilterChip(!near, { near = false }, { Text("Worldwide") },
-                        leadingIcon = { Icon(Icons.Rounded.Public, null, Modifier.size(17.dp)) })
+                Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Choices(listOf("Near map", "Worldwide"), if (near) 0 else 1,
+                        listOf(Icons.Rounded.NearMe, Icons.Rounded.Public)) { near = it == 0 }
                 }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp))
@@ -185,7 +182,7 @@ private fun Suggestion(place: Place, anchor: Point, miles: Boolean, choose: () -
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         }
         Text(distanceLabel(anchor.distance(place.point), miles), color = c.primary,
-            style = MaterialTheme.typography.labelMedium)
+            style = MaterialTheme.typography.labelSmall, fontFamily = Digits)
     }
     HorizontalDivider(Modifier.padding(start = 69.dp))
 }

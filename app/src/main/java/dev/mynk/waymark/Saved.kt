@@ -6,6 +6,9 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -20,7 +23,22 @@ import kotlinx.coroutines.*
 
 @Composable
 fun Heading(title: String, caption: String) {
-    Column(Modifier.padding(top = 16.dp, bottom = 8.dp)) {
+    Column(Modifier.padding(top = 13.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            val color = MaterialTheme.colorScheme.primary
+            Canvas(Modifier.size(21.dp, 16.dp)) {
+                val line = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(0f, size.height * .18f)
+                    lineTo(size.width * .24f, size.height * .92f)
+                    lineTo(size.width * .50f, size.height * .33f)
+                    lineTo(size.width * .76f, size.height * .92f)
+                    lineTo(size.width, size.height * .18f)
+                }
+                drawPath(line, color, style = androidx.compose.ui.graphics.drawscope.Stroke(2.6.dp.toPx(),
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+            Caption("Waymark")
+        }
         Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
         Text(caption, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
@@ -58,26 +76,42 @@ fun Saved(m: Planner, playing: Boolean) {
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Heading("Saved", if (playing) "Stop playback to load a different location." else "Places and routes on this device")
+        val c = MaterialTheme.colorScheme
+        val places = library.saved.count { !it.route }
+        val routes = library.saved.size - places
+        Heading("Saved", if (playing) "Stop playback to load a different location."
+            else "$places ${if (places == 1) "place" else "places"}   ·   $routes ${if (routes == 1) "route" else "routes"}")
         Choices(listOf("Places", "Routes", "Recent"), selected) { selected = it }
         if (items.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center) {
-                Icon(Icons.Rounded.Bookmarks, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                Box(Modifier.size(112.dp).background(Brush.radialGradient(
+                    listOf(c.primary.copy(.23f), c.primary.copy(.02f))), CircleShape)
+                    .border(1.dp, c.primary.copy(.18f), CircleShape), contentAlignment = Alignment.Center) {
+                    Icon(when (selected) {
+                        1 -> Icons.Rounded.Route
+                        2 -> Icons.Rounded.History
+                        else -> Icons.Rounded.Bookmarks
+                    }, null, Modifier.size(57.dp).background(c.primaryContainer, CircleShape).padding(13.dp),
+                        tint = c.primary)
+                }
                 Spacer(Modifier.height(12.dp))
-                Text(if (selected == 2) "No recent sessions" else "Nothing saved yet", fontWeight = FontWeight.Bold)
-                if (selected != 2) Text("Use the bookmark on the map to save here.", style = MaterialTheme.typography.bodySmall)
+                Text(if (selected == 2) "No recent sessions" else "Nothing saved yet", style = MaterialTheme.typography.titleMedium)
+                if (selected != 2) Text("Tap the bookmark on the map to save here.",
+                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                TextButton(onClick = { m.tab = 0 }) { Text("Go to map") }
             }
         } else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items) { item ->
-                Surface(shape = RoundedCornerShape(18.dp)) {
+                Surface(shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, c.outlineVariant)) {
                     Row(Modifier.clickable(enabled = !playing) { m.load(item) }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(if (item.route) Icons.Rounded.Route else Icons.Rounded.Place, null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(if (item.route) Icons.Rounded.Route else Icons.Rounded.Place, null,
+                            Modifier.size(44.dp).background(c.primaryContainer, RoundedCornerShape(15.dp)).padding(10.dp), tint = c.primary)
                         Column(Modifier.weight(1f)) {
                             Text(item.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(if (item.route) distanceLabel(remember(item) { Track(item.points).length }, m.options.miles)
-                                else item.points.first().label(), style = MaterialTheme.typography.bodySmall)
+                                else item.points.first().label(), fontSize = 12.sp, fontFamily = Digits, color = c.onSurfaceVariant)
                         }
                         if (selected != 2) IconButton(onClick = { remove = item }) {
                             Icon(Icons.Rounded.DeleteOutline, "Delete ${item.name}")
@@ -87,8 +121,8 @@ fun Saved(m: Planner, playing: Boolean) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            TextButton(onClick = { import.launch(arrayOf("application/json", "text/plain")) }) { Text("Import JSON") }
-            TextButton(onClick = { export.launch("Waymark.json") }, enabled = library.saved.isNotEmpty()) { Text("Export JSON") }
+            FilledTonalButton(onClick = { import.launch(arrayOf("application/json", "text/plain")) }) { Text("Import JSON") }
+            FilledTonalButton(onClick = { export.launch("Waymark.json") }, enabled = library.saved.isNotEmpty()) { Text("Export JSON") }
         }
     }
     remove?.let { item ->
