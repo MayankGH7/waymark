@@ -40,6 +40,8 @@ Open **Map layers** beside Search. The two city styles use Waymark artwork rende
 - **Google style** uses blue-grey major roads, mint parks, bright blue water and round category icons. It keeps more points of interest visible in dense areas.
 - **Apple style** uses warmer neighbourhoods, golden main roads, rounded-square icons and more spacing between place labels.
 
+**Settings → Map → Map theme** defaults to **Follow app**. Google style and Apple style use night colours in dark mode, including when Appearance follows a dark system theme. Choose **Light** or **Dark** to override the map independently. The same preference controls Auto. Other named styles keep their fixed palettes. Each city style shares its offline tiles across day and night.
+
 Both styles distinguish commercial, educational, hospital, residential and industrial areas. Category symbols, park names, streets and house numbers appear progressively with zoom and depend on local OpenStreetMap coverage. Both can reuse a downloaded Streets or Paper area.
 
 Auto pairs Obsidian with dark mode and Paper with light mode. Midnight, Mono, Streets, Minimal and Night are also available. The original three manual style choices retain their saved IDs. No map or routing credentials are needed for this private build.

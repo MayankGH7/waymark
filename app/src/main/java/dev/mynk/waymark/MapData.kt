@@ -3,21 +3,31 @@ package dev.mynk.waymark
 import org.maplibre.geojson.Point as GeoPoint
 import kotlin.math.abs
 
-enum class BaseMap(val title: String, val slug: String) {
+enum class BaseMap(val title: String, val slug: String, val dark: Boolean = slug == "dark") {
     STREETS("Streets", "bright"), MINIMAL("Minimal", "positron"), NIGHT("Night", "dark"),
     OBSIDIAN("Obsidian", "dark"), MIDNIGHT("Midnight", "dark"),
     PAPER("Paper", "bright"), MONO("Mono", "positron"),
-    GOOGLE("Google style", "bright"), APPLE("Apple style", "bright");
+    GOOGLE("Google style", "bright"), APPLE("Apple style", "bright"),
+    // Both appearances share the same detailed layers and offline tiles.
+    GOOGLE_NIGHT("Google style", "bright", true), APPLE_NIGHT("Apple style", "bright", true);
 
-    val city get() = this == GOOGLE || this == APPLE
-
-    val dark get() = slug == "dark"
+    val apple get() = this == APPLE || this == APPLE_NIGHT
+    val city get() = apple || this == GOOGLE || this == GOOGLE_NIGHT
 
     val url get() = "https://tiles.openfreemap.org/styles/$slug"
 
     companion object {
-        fun resolve(choice: Int, night: Boolean) =
-            entries.getOrNull(choice - 1) ?: if (night) OBSIDIAN else PAPER
+        // Position + 1 is the persisted style ID. Night variants are never saved as styles.
+        val choices = listOf(STREETS, MINIMAL, NIGHT, OBSIDIAN, MIDNIGHT, PAPER, MONO, GOOGLE, APPLE)
+
+        fun resolve(choice: Int, night: Boolean): BaseMap {
+            val style = choices.getOrNull(choice - 1) ?: return if (night) OBSIDIAN else PAPER
+            return when {
+                night && style == GOOGLE -> GOOGLE_NIGHT
+                night && style == APPLE -> APPLE_NIGHT
+                else -> style
+            }
+        }
     }
 }
 

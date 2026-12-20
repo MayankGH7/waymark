@@ -35,6 +35,7 @@ internal enum class Palette(val title: String, val deep: Color, val glow: Color,
     AURORA("Aurora", Color(0xff061522), Color(0xff54dcff), Color(0xff57f9af), Color(0xff006480))
 }
 internal val Options.palette get() = Palette.entries.getOrElse(accent) { Palette.OBSIDIAN }
+internal val LocalAppDark = compositionLocalOf { false }
 internal val LocalOptions = staticCompositionLocalOf<Options> { error("Missing preferences") }
 internal val LocalGlass = compositionLocalOf<HazeState?> { null }
 
@@ -73,7 +74,7 @@ internal fun Studio(o: Options, dark: Boolean, body: @Composable () -> Unit) {
         surfaceTint = key, onSurface = ink, surfaceVariant = raised, onSurfaceVariant = sub,
         secondary = key, onSecondary = onKey, outline = sub.copy(alpha = .7f),
         outlineVariant = ink.copy(alpha = .12f), error = if (dark) Color(0xffff8988) else Color(0xffb22137))
-    CompositionLocalProvider(LocalOptions provides o) {
+    CompositionLocalProvider(LocalOptions provides o, LocalAppDark provides dark) {
         MaterialTheme(colorScheme = scheme, typography = type,
             shapes = Shapes(medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp),
                 extraLarge = RoundedCornerShape(30.dp)), content = body)

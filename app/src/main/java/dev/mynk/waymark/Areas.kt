@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.maplibre.android.geometry.LatLngBounds
@@ -102,7 +101,7 @@ private class AreaList(val manager: OfflineManager) {
 internal fun AreaDialog(m: Planner, close: () -> Unit) {
     val ctx = LocalContext.current
     val o = m.options
-    val base = BaseMap.resolve(o.baseMap, MaterialTheme.colorScheme.background.luminance() < .5f)
+    val base = o.resolveMap(LocalAppDark.current)
     val areas = remember { runCatching { AreaList(OfflineManager.getInstance(ctx.applicationContext)) }.getOrNull() }
     val centre = remember { m.selected }
     val box = remember { offlineBox(centre) }

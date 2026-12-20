@@ -14,6 +14,10 @@ internal val BaseMap.colors: PrintColors? get() = when (this) {
         "#FFFFFF","#C4D4ED","#91ACD3","#334559","#BDD0E1")
     BaseMap.APPLE -> PrintColors("#FBF8F3","#F4F0E9","#78CBF6","#ADE496","#E5DFD6",
         "#FFFFFF","#FFE399","#FFBC4F","#393643","#D5C7BD")
+    BaseMap.GOOGLE_NIGHT -> PrintColors("#18212F","#1E2939","#0A3D60","#174437","#303E51",
+        "#465872","#6988B5","#8DB5EF","#E0EBFE","#3F526C")
+    BaseMap.APPLE_NIGHT -> PrintColors("#191A20","#23232C","#102E48","#1D4436","#373641",
+        "#50505F","#B28858","#F1B968","#F4EFF7","#484653")
     BaseMap.OBSIDIAN -> PrintColors("#0c1419","#111d22","#103b4d","#183d32","#203039",
         "#364952","#5a737b","#b9a27f","#d7ecec","#425c66")
     BaseMap.MIDNIGHT -> PrintColors("#0a1229","#101c36","#114984","#104547","#202e50",
@@ -41,6 +45,8 @@ internal fun Style.cartography(base: BaseMap) {
                     else -> null
                 }
                 if (fill != null) layer.setProperties(fillColor(fill))
+                if (base.city && base.dark && (id == "building_top" || id == "landcover_wood" || id == "highway_area"))
+                    layer.setProperties(fillOutlineColor(land))
                 if (base.city && id == "park") layer.setProperties(fillOpacity(.72f))
             }
             is LineLayer -> {

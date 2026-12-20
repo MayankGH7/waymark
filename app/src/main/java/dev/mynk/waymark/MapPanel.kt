@@ -14,7 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -29,8 +28,7 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val o = model.options
-    val dark = MaterialTheme.colorScheme.background.luminance() < .5f
-    val base = BaseMap.resolve(o.baseMap, dark)
+    val base = o.resolveMap(LocalAppDark.current)
     val color = (if (base.dark) o.palette.glow else o.palette.paper).toArgb()
     val renderer = remember(context, owner, o.online, o.lowPower) { createMap(context, model, cursor) }
     var inspected by remember(editable) { mutableStateOf<MapHit?>(null) }

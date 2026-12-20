@@ -15,7 +15,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,14 +25,14 @@ import kotlinx.coroutines.*
 @Composable
 internal fun MapChoices(o: Options) {
     val colors = MaterialTheme.colorScheme
-    val dark = colors.background.luminance() < .5f
+    val dark = LocalAppDark.current
     val tick = feedback()
-    val names = listOf("Auto") + BaseMap.entries.map { it.title }
+    val names = listOf("Auto") + BaseMap.choices.map { it.title }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
         listOf(listOf(8, 9), listOf(0, 4), listOf(5, 6), listOf(7, 1), listOf(2, 3)).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (i in pair) {
-                    val base = BaseMap.resolve(i, dark)
+                    val base = o.resolveMap(dark, i)
                     val palette = base.colors ?: when (base) {
                         BaseMap.NIGHT -> BaseMap.MIDNIGHT.colors!!
                         BaseMap.MINIMAL -> BaseMap.MONO.colors!!
@@ -104,7 +103,7 @@ internal fun MapSheet(m: Planner, close: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 MapChoices(o)
-                Text("Auto uses Obsidian at night and Paper in light mode.", style = MaterialTheme.typography.bodySmall)
+                Text("Change the map theme for Auto, Google style and Apple style in Settings → Map.", style = MaterialTheme.typography.bodySmall)
                 Toggle("3D perspective", o.perspective) { o.perspective = it }
                 Toggle("Buildings", o.buildings) { o.buildings = it }
                 Toggle("Roads", o.roads) { o.roads = it }

@@ -36,6 +36,12 @@ class Options(context: Context) {
     var miles by Option(false)
     var animate by Option(true)
     var online by Option(true)
+    var mapTheme by Option(0)
+    fun resolveMap(appDark: Boolean, choice: Int = baseMap) = BaseMap.resolve(choice, when (mapTheme) {
+        1 -> false
+        2 -> true
+        else -> appDark
+    })
     var baseMap by Option(if (initial["nightMap"] == false) 1 else 0)
     var buildings by Option(true)
     var perspective by Option(false)

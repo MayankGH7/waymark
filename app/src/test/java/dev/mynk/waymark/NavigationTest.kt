@@ -47,11 +47,48 @@ class NavigationTest {
         onNodeWithText("Start route").assertIsEnabled()
         onNodeWithText("Preview").assertIsEnabled()
         onNodeWithText("Settings").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        onNodeWithText("Dark").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        onNode(hasText("Dark") and hasAnyAncestor(hasContentDescription("Map theme options")).not()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         onNodeWithText("Nebula").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         onNodeWithText("Nebula").assertIsDisplayed()
         runOnIdle { org.junit.Assert.assertEquals(1, plan.options.accent) }
         Unit
+    }
+
+    @Test fun mapThemeFollowsAppearanceUntilOverridden() = with(screen) {
+        val plan = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+        val o = plan.options
+        runOnIdle {
+            o.theme = 2
+            o.baseMap = 8
+            org.junit.Assert.assertEquals(BaseMap.GOOGLE_NIGHT, o.resolveMap(true))
+            org.junit.Assert.assertEquals(BaseMap.GOOGLE, o.resolveMap(false))
+        }
+        onNodeWithText("Settings").performSemanticsAction(OnClick)
+        fun option(name: String) = onNode(hasText(name) and hasAnyAncestor(hasContentDescription("Map theme options")))
+        option("Follow app").assertIsSelected()
+        option("Light").performSemanticsAction(OnClick)
+        option("Light").assertIsSelected()
+        runOnIdle {
+            val restored = Options(plan.getApplication<android.app.Application>())
+            org.junit.Assert.assertEquals(2, restored.theme)
+            org.junit.Assert.assertEquals(8, restored.baseMap)
+            org.junit.Assert.assertEquals(BaseMap.GOOGLE, restored.resolveMap(true))
+            org.junit.Assert.assertEquals(BaseMap.APPLE, restored.resolveMap(true, 9))
+            org.junit.Assert.assertEquals(BaseMap.PAPER, restored.resolveMap(true, 0))
+            org.junit.Assert.assertEquals(BaseMap.MIDNIGHT, restored.resolveMap(true, 5))
+        }
+        option("Dark").performSemanticsAction(OnClick)
+        runOnIdle {
+            org.junit.Assert.assertEquals(BaseMap.APPLE_NIGHT, o.resolveMap(false, 9))
+            org.junit.Assert.assertEquals(BaseMap.OBSIDIAN, o.resolveMap(false, 0))
+            org.junit.Assert.assertEquals(BaseMap.PAPER, o.resolveMap(false, 6))
+        }
+        option("Follow app").performSemanticsAction(OnClick)
+        runOnIdle {
+            val restored = Options(plan.getApplication<android.app.Application>())
+            org.junit.Assert.assertEquals(BaseMap.GOOGLE, restored.resolveMap(false))
+            org.junit.Assert.assertEquals(BaseMap.GOOGLE_NIGHT, restored.resolveMap(true))
+        }
     }
 
     @Test fun appearancePersists() = with(screen) {

@@ -32,8 +32,8 @@ class CityTest {
         val old = listOf(BaseMap.STREETS,BaseMap.MINIMAL,BaseMap.NIGHT,BaseMap.OBSIDIAN,
             BaseMap.MIDNIGHT,BaseMap.PAPER,BaseMap.MONO)
         for ((i, style) in old.withIndex()) assertEquals(style, BaseMap.resolve(i+1,false))
-        assertEquals(BaseMap.GOOGLE, BaseMap.resolve(8,true))
-        assertEquals(BaseMap.APPLE, BaseMap.resolve(9,true))
+        assertEquals(BaseMap.GOOGLE, BaseMap.resolve(8,false))
+        assertEquals(BaseMap.APPLE, BaseMap.resolve(9,false))
         for (base in BaseMap.entries.filter { it.city }) {
             val colors = base.colors!!
             assertTrue(base.url.endsWith("/bright"))
@@ -42,6 +42,25 @@ class CityTest {
         }
         val tags = Landmark.entries.flatMap { it.tags.split(" ") }.filter { it.isNotBlank() }
         assertEquals(tags.distinct(),tags)
+    }
+
+    @Test fun cityNightThemesShareTilesAndKeepTheSelectedStyle() {
+        for ((id, variant) in listOf(8 to BaseMap.GOOGLE_NIGHT, 9 to BaseMap.APPLE_NIGHT)) {
+            val day = BaseMap.resolve(id, false)
+            val night = BaseMap.resolve(id, true)
+            assertEquals(variant, night)
+            assertTrue(night.dark && !day.dark)
+            assertEquals(day.url, night.url)
+            assertEquals(day.title, night.title)
+            assertEquals(day.apple, night.apple)
+            assertFalse(night in BaseMap.choices)
+            val colors = night.colors!!
+            assertNotEquals(day.colors!!.land, colors.land)
+            assertNotEquals(day.colors!!.lane, colors.lane)
+            assertNotEquals(day.colors!!.text, colors.text)
+            assertEquals(colors.motorway, night.cityLine("highway_motorway", colors))
+        }
+        assertNotEquals(BaseMap.GOOGLE_NIGHT.colors, BaseMap.APPLE_NIGHT.colors)
     }
 
     @Test fun labelTapUsesActualPoiButLongPressKeepsFingerCoordinate() {

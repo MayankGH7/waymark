@@ -1,5 +1,11 @@
 # Waymark changelog
 
+## 2.2.1
+
+- Google style and Apple style now follow the app theme by default, including Android day and night changes when Appearance is set to System. Google style uses cool blue roads at night. Apple style keeps warm amber main roads.
+- Choose **Settings → Map → Map theme → Light** to keep a bright map with a dark app, or choose **Dark** for a night map with a light app. **Follow app** restores automatic switching. This also controls Auto. Fixed styles such as Paper and Midnight stay as selected.
+- Map previews, place labels, buildings and marker colours adjust with the map. Your selected style is preserved and the city styles reuse existing offline tiles.
+
 ## 2.2.0
 
 - Open **Map layers** to try **Google style** or **Apple style**. These Waymark designs draw on Google Maps and Apple Maps for visual inspiration. Both use OpenStreetMap data through OpenFreeMap and require no personal API keys.

@@ -116,7 +116,7 @@ fun Preferences(m: Planner) {
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", "Waymark 2.2   /   Changes save automatically")
+        Heading("Settings", "Waymark 2.2.1   /   Changes save automatically")
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.primaryContainer)
             .clickable { m.dialog = "setup" }.padding(16.dp),
@@ -162,6 +162,12 @@ fun Preferences(m: Planner) {
                 style = MaterialTheme.typography.bodySmall)
         }
         Group("Map") {
+            Text("Map theme", style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.semantics { contentDescription = "Map theme options" }) {
+                Choices(listOf("Follow app", "Light", "Dark"), o.mapTheme) { o.mapTheme = it }
+            }
+            Text("Applies to Google style, Apple style and Auto. Other styles keep their own colours.",
+                style = MaterialTheme.typography.bodySmall)
             Range("Starting zoom", o.zoom, 2..19, "${o.zoom}×") { o.zoom = it }
             Toggle("Animate map movement", o.animate) { o.animate = it }
             Caption("Playback camera")

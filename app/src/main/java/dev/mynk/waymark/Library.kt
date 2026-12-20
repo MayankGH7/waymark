@@ -53,7 +53,7 @@ fun InputStream.boundedText(): String = bufferedReader().use { reader ->
     text.toString()
 }
 
-const val USER_AGENT = "Waymark/2.2 (dev.mynk.waymark; https://gitlab.com/MayankGL7/waymark)"
+const val USER_AGENT = "Waymark/2.2.1 (dev.mynk.waymark; https://gitlab.com/MayankGL7/waymark)"
 
 internal enum class Routing(val label: String, val server: String) {
     DRIVE("Drive", "router.project-osrm.org"),
