@@ -111,7 +111,7 @@ internal fun AreaDialog(m: Planner, close: () -> Unit) {
         areas?.refresh()
         onDispose { areas?.close() }
     }
-    AlertDialog(onDismissRequest = close, title = { Text("Offline areas") },
+    WayDialog(sheet = true, onDismissRequest = close, title = { Text("Offline areas") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("Save a 3 × 3 km area around the selected pin for zoom levels 8–16. Use the same style offline. Closing pauses downloads.")
@@ -148,7 +148,7 @@ internal fun AreaDialog(m: Planner, close: () -> Unit) {
             }
         }, confirmButton = { TextButton(onClick = close) { Text("Back") } })
     remove?.let { area ->
-        AlertDialog(onDismissRequest = { remove = null }, title = { Text("Remove offline area?") },
+        WayDialog(onDismissRequest = { remove = null }, title = { Text("Remove offline area?") },
             text = { Text(area.metadata.decodeToString()) },
             confirmButton = { TextButton(onClick = { areas?.remove(area); remove = null }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })

@@ -2,6 +2,16 @@
 
 An Android mock-location app written in Kotlin with Jetpack Compose and Material 3. Plan a test on the map, preview it, then use Android’s test providers to publish location fixes. Works on Android 8.0 (API 26) and later.
 
+## Choose an interface
+
+In **Settings → Interface**, choose **Waymark** (the original layout) or **Apple** (an iPhone-inspired Android layout). Change it any time. Both interfaces share the selected map, saved places, simulation settings and drafts. Waymark uses original vector symbols for its Apple interface and the device sans-serif typeface. This APK runs on Android.
+
+New installs start with the Waymark interface, Nebula, Apple style maps, 60% panel opacity and 16 dp glass blur. Explicit preferences from earlier versions are retained. Each interface remembers its own accent. Apple starts with Glacier blue. The map theme continues to follow the app by default.
+
+- On tall phones the Apple interface places Search in the bottom tray. In compact layouts and expanded map mode it stays at the top.
+- Tap or slide across segmented controls, drag the Map layers heading down to dismiss the sheet, or use Done. Use Cancel to leave Search.
+- In Saved, swipe a saved item left, then tap Delete and confirm. Screen readers also offer a delete action. Recent sessions stay read-only in this list.
+
 ## The Waymark 2 interface
 
 Drag down on the handle above the mode selector or tap the expand icon. Tap Controls or swipe up on it to reopen the tray. During a session the collapsed view still offers Stop. Rotate a wide phone to move the tray to the side. The map camera accounts for the space covered by the controls.

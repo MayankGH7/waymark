@@ -47,6 +47,7 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
     var input by rememberSaveable { mutableStateOf("") }
     var submit by remember { mutableIntStateOf(0) }
     val query = input.trim()
+    val phone = m.options.appleUI
     val online = m.options.online
     val coordinate = remember(query) { Point.parse(query) }
     val numeric = coordinateInput(query)
@@ -92,24 +93,30 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
 
     Surface(Modifier.fillMaxSize(), color = c.background) {
         Column(Modifier.safeDrawingPadding().imePadding().widthIn(max = 760.dp).padding(top = 10.dp)) {
+            if (phone) Text("Search", Modifier.padding(start = 16.dp, bottom = 12.dp),
+                style = MaterialTheme.typography.headlineLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
             TextField(input, {
                 if (input != it) { submit = 0; input = it.take(180) }
-            }, Modifier.padding(horizontal = 12.dp).fillMaxWidth().focusRequester(focus),
-                placeholder = { Text(if (online) "Search places or coordinates" else "Saved places or coordinates",
+            }, Modifier.weight(1f).padding(start = 12.dp, end = if (phone) 0.dp else 12.dp).focusRequester(focus),
+                placeholder = { Text(if (phone) { if (online) "Place or coordinates" else "Saved places" } else if (online) "Search places or coordinates" else "Saved places or coordinates",
                     maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                leadingIcon = { IconButton(onClick = ::close) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to map")
+                leadingIcon = { if (phone) WayIcon(Icons.Rounded.Search, null, Modifier.size(21.dp))
+                    else IconButton(onClick = ::close) {
+                    WayIcon(Icons.AutoMirrored.Rounded.ArrowBack, "Back to map")
                 } },
                 trailingIcon = { if (input.isNotEmpty()) IconButton(onClick = {
                     input = ""; submit = 0; focus.requestFocus(); keyboard?.show()
-                }) { Icon(Icons.Rounded.Close, "Clear search") } },
-                shape = RoundedCornerShape(20.dp), singleLine = true,
+                }) { WayIcon(Icons.Rounded.Close, "Clear search") } },
+                shape = RoundedCornerShape(if (phone) 13.dp else 20.dp), singleLine = true,
                 colors = TextFieldDefaults.colors(focusedContainerColor = c.surfaceContainer,
                     unfocusedContainerColor = c.surfaceContainer,
                     focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                     unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { searchNow() }))
+            if (phone) TextButton(onClick = ::close) { Text("Cancel") }
+            }
             if (online && !numeric && coordinate == null) {
                 Box(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
                     Choices(listOf("Near map", "Worldwide"), if (near) 0 else 1,
@@ -178,8 +185,12 @@ private fun Suggestion(place: Place, anchor: Point, miles: Boolean, choose: () -
     }
     Row(Modifier.fillMaxWidth().clickable(onClick = choose).padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(shape = CircleShape, color = c.primaryContainer) {
-            Icon(icon, null, Modifier.padding(10.dp).size(21.dp), tint = c.onPrimaryContainer)
+        if (LocalOptions.current.appleUI) PhoneBadge(icon, when (place.origin) {
+            Origin.RECENT -> androidx.compose.ui.graphics.Color(0xff777781)
+            Origin.SAVED -> androidx.compose.ui.graphics.Color(0xffff8c16)
+            else -> androidx.compose.ui.graphics.Color(0xff007aff)
+        }) else Surface(shape = CircleShape, color = c.primaryContainer) {
+            WayIcon(icon, null, Modifier.padding(10.dp).size(21.dp), tint = c.onPrimaryContainer)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(place.name, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
@@ -187,7 +198,7 @@ private fun Suggestion(place: Place, anchor: Point, miles: Boolean, choose: () -
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
         }
         Text(distanceLabel(anchor.distance(place.point), miles), color = c.primary,
-            style = MaterialTheme.typography.labelSmall, fontFamily = Digits)
+            style = MaterialTheme.typography.labelSmall, fontFamily = numberFont)
     }
     HorizontalDivider(Modifier.padding(start = 69.dp))
 }
@@ -202,7 +213,7 @@ private fun FindNames(m: Planner, results: List<Place>) {
     if (pending.isNotEmpty()) TextButton(onClick = { request = pending; progress = 0 }) { Text("Find names") }
     val points = request ?: return
     fun close() { running = false; request = null }
-    AlertDialog(onDismissRequest = ::close, title = { Text("Find missing place names?") },
+    WayDialog(onDismissRequest = ::close, title = { Text("Find missing place names?") },
         text = {
             if (running) Text("Looking up pin ${progress + 1} of ${points.size}…")
             else Text("Send the coordinates of ${points.size} unnamed recent pins to Photon? Waymark saves the nearest names on this device. They may differ from your original searches.")

@@ -29,7 +29,8 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
     val owner = LocalLifecycleOwner.current
     val o = model.options
     val base = o.resolveMap(LocalAppDark.current)
-    val color = (if (base.dark) o.palette.glow else o.palette.paper).toArgb()
+    val color = (if (o.appleUI) o.palette.appleTint(base.dark)
+        else if (base.dark) o.palette.glow else o.palette.paper).toArgb()
     val renderer = remember(context, owner, o.online, o.lowPower) { createMap(context, model, cursor) }
     var inspected by remember(editable) { mutableStateOf<MapHit?>(null) }
     inspected?.let { hit ->
@@ -93,7 +94,7 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (renderer.tilted || kotlin.math.abs(renderer.north) > .5f) {
                         IconButton(onClick = renderer::resetNorth) {
-                            Icon(Icons.Rounded.Navigation, "Reset north and tilt",
+                            WayIcon(Icons.Rounded.Navigation, "Reset north and tilt",
                                 Modifier.size(21.dp).rotate(-renderer.north), tint = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -112,16 +113,16 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
             Column(Modifier.align(Alignment.CenterEnd).padding(bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (trace.size > 1) Glass(radius = 26) {
-                    IconButton(onClick = renderer::fit) { Icon(Icons.Rounded.CropFree, "Fit route", Modifier.size(21.dp)) }
+                    IconButton(onClick = renderer::fit) { WayIcon(Icons.Rounded.CropFree, "Fit route", Modifier.size(21.dp)) }
                 }
                 Glass(radius = 26) {
                     Column {
-                        if (!compact) IconButton(onClick = { renderer.zoom(1.0) }) { Icon(Icons.Rounded.Add, "Zoom in") }
+                        if (!compact) IconButton(onClick = { renderer.zoom(1.0) }) { WayIcon(Icons.Rounded.Add, "Zoom in") }
                         IconButton(onClick = renderer::recenter) {
-                            Icon(if (renderer.pausedFollow) Icons.Rounded.GpsNotFixed else Icons.Rounded.GpsFixed,
+                            WayIcon(if (renderer.pausedFollow) Icons.Rounded.GpsNotFixed else Icons.Rounded.GpsFixed,
                                 "Centre on selection", tint = MaterialTheme.colorScheme.primary)
                         }
-                        if (!compact) IconButton(onClick = { renderer.zoom(-1.0) }) { Icon(Icons.Rounded.Remove, "Zoom out") }
+                        if (!compact) IconButton(onClick = { renderer.zoom(-1.0) }) { WayIcon(Icons.Rounded.Remove, "Zoom out") }
                     }
                 }
             }
@@ -139,7 +140,7 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
             }
         }
     }
-    if (credits) AlertDialog(onDismissRequest = { credits = false }, title = { Text("Map credits") },
+    if (credits) WayDialog(onDismissRequest = { credits = false }, title = { Text("Map credits") },
         text = {
             Column {
                 listOf("OpenFreeMap" to "https://openfreemap.org/",

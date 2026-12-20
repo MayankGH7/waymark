@@ -24,7 +24,7 @@ import kotlinx.coroutines.*
 @Composable
 fun Heading(title: String, caption: String) {
     Column(Modifier.padding(top = 13.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        if (!LocalOptions.current.appleUI) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             val color = MaterialTheme.colorScheme.primary
             Canvas(Modifier.size(21.dp, 16.dp)) {
                 val line = androidx.compose.ui.graphics.Path().apply {
@@ -40,7 +40,7 @@ fun Heading(title: String, caption: String) {
             Caption("Waymark")
         }
         Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold)
-        Text(caption, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        if (caption.isNotBlank()) Text(caption, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -88,7 +88,7 @@ fun Saved(m: Planner, playing: Boolean) {
                 Box(Modifier.size(112.dp).background(Brush.radialGradient(
                     listOf(c.primary.copy(.23f), c.primary.copy(.02f))), CircleShape)
                     .border(1.dp, c.primary.copy(.18f), CircleShape), contentAlignment = Alignment.Center) {
-                    Icon(when (selected) {
+                    WayIcon(when (selected) {
                         1 -> Icons.Rounded.Route
                         2 -> Icons.Rounded.History
                         else -> Icons.Rounded.Bookmarks
@@ -103,31 +103,37 @@ fun Saved(m: Planner, playing: Boolean) {
             }
         } else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items) { item ->
-                Surface(shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, c.outlineVariant)) {
+                val title = if (item.route) item.name else placeTitle(item.name)
+                    ?: library.nameAt(item.points.first(), m.options.history) ?: UNNAMED_PIN
+                val subtitle = if (item.route) distanceLabel(remember(item) { Track(item.points).length }, m.options.miles)
+                    else item.points.first().label()
+                if (m.options.appleUI) PhoneSavedRow(item, subtitle, title, !playing,
+                    if (selected == 2) null else ({ remove = item })) { m.load(item) }
+                else Surface(shape = RoundedCornerShape(22.dp), border = BorderStroke(1.dp, c.outlineVariant)) {
                     Row(Modifier.clickable(enabled = !playing) { m.load(item) }.padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Icon(if (item.route) Icons.Rounded.Route else Icons.Rounded.Place, null,
+                        WayIcon(if (item.route) Icons.Rounded.Route else Icons.Rounded.Place, null,
                             Modifier.size(44.dp).background(c.primaryContainer, RoundedCornerShape(15.dp)).padding(10.dp), tint = c.primary)
                         Column(Modifier.weight(1f)) {
-                            Text(if (item.route) item.name else placeTitle(item.name)
-                                ?: library.nameAt(item.points.first(), m.options.history) ?: UNNAMED_PIN, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (item.route) distanceLabel(remember(item) { Track(item.points).length }, m.options.miles)
-                                else item.points.first().label(), fontSize = 12.sp, fontFamily = Digits, color = c.onSurfaceVariant)
+                            Text(title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(subtitle, fontSize = 12.sp, fontFamily = numberFont, color = c.onSurfaceVariant)
                         }
                         if (selected != 2) IconButton(onClick = { remove = item }) {
-                            Icon(Icons.Rounded.DeleteOutline, "Delete ${item.name}")
+                            WayIcon(Icons.Rounded.DeleteOutline, "Delete ${item.name}")
                         }
                     }
                 }
             }
         }
+        if (m.options.appleUI && items.isNotEmpty() && selected != 2)
+            Text("Swipe left to delete", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             FilledTonalButton(onClick = { import.launch(arrayOf("application/json", "text/plain")) }) { Text("Import JSON") }
             FilledTonalButton(onClick = { export.launch("Waymark.json") }, enabled = library.saved.isNotEmpty()) { Text("Export JSON") }
         }
     }
     remove?.let { item ->
-        AlertDialog(onDismissRequest = { remove = null }, title = { Text("Delete saved item?") },
+        WayDialog(onDismissRequest = { remove = null }, title = { Text("Delete saved item?") },
             text = { Text(item.name) }, confirmButton = {
                 TextButton(onClick = { library.save(library.saved - item); remove = null }) { Text("Delete") }
             }, dismissButton = { TextButton(onClick = { remove = null }) { Text("Cancel") } })
@@ -138,7 +144,7 @@ fun Saved(m: Planner, playing: Boolean) {
 fun SaveEntry(m: Planner, entry: Entry) {
     var name by rememberSaveable { mutableStateOf(if (entry.route) "" else placeTitle(entry.name).orEmpty()) }
     val ctx = LocalContext.current
-    AlertDialog(onDismissRequest = { m.dialog = "" }, title = { Text(if (entry.route) "Save route" else "Save place") },
+    WayDialog(onDismissRequest = { m.dialog = "" }, title = { Text(if (entry.route) "Save route" else "Save place") },
         text = { OutlinedTextField(name, { name = it.take(80) }, label = { Text("Name") }, singleLine = true) },
         confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = {
             val saved = m.library.save((listOf(entry.copy(name = name.trim())) + m.library.saved).distinct())

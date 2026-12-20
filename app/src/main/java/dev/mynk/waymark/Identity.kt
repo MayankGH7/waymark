@@ -34,7 +34,10 @@ internal enum class Palette(val title: String, val deep: Color, val glow: Color,
     GLACIER("Glacier", Color(0xff081526), Color(0xff89c6ff), Color(0xffa7eaff), Color(0xff095dbe)),
     AURORA("Aurora", Color(0xff061522), Color(0xff54dcff), Color(0xff57f9af), Color(0xff006480))
 }
-internal val Options.palette get() = Palette.entries.getOrElse(accent) { Palette.OBSIDIAN }
+internal val Options.palette get() =
+    Palette.entries.getOrElse(if (appleUI) appleAccent else accent) { Palette.NEBULA }
+internal val numberFont: FontFamily
+    @Composable get() = if (LocalOptions.current.appleUI) FontFamily.SansSerif else Digits
 internal val LocalAppDark = compositionLocalOf { false }
 internal val LocalOptions = staticCompositionLocalOf<Options> { error("Missing preferences") }
 internal val LocalGlass = compositionLocalOf<HazeState?> { null }
@@ -59,13 +62,16 @@ private val type = Typography(
 @Composable
 internal fun Studio(o: Options, dark: Boolean, body: @Composable () -> Unit) {
     val p = o.palette
-    val ink = if (dark) Color(0xfff4f8fb) else Color(0xff111b2a)
-    val key = if (dark) p.glow else p.paper
-    val bg = if (!dark) lerp(Color.White, p.paper, .052f) else if (o.oled) Color.Black else p.deep
-    val panel = if (dark) lerp(bg, Color.White, .055f) else Color.White
-    val raised = lerp(panel, ink, if (dark) .078f else .055f)
+    val phone = o.appleUI
+    val ink = if (phone) { if (dark) Color.White else Color(0xff101014) } else if (dark) Color(0xfff4f8fb) else Color(0xff111b2a)
+    val key = if (phone) p.appleTint(dark) else if (dark) p.glow else p.paper
+    val bg = if (phone) {
+        if (!dark) Color(0xfff2f2f7) else if (o.oled) Color.Black else Color(0xff0a0a0c)
+    } else if (!dark) lerp(Color.White, p.paper, .052f) else if (o.oled) Color.Black else p.deep
+    val panel = if (phone && dark) Color(0xff1c1c1e) else if (dark) lerp(bg, Color.White, .055f) else Color.White
+    val raised = if (phone) { if (dark) Color(0xff303034) else Color(0xffe8e8ed) } else lerp(panel, ink, if (dark) .078f else .055f)
     val tint = lerp(panel, key, if (dark) .15f else .105f)
-    val sub = lerp(ink, bg, if (dark) .27f else .32f)
+    val sub = if (phone) { if (dark) Color(0xffb6b6be) else Color(0xff62626c) } else lerp(ink, bg, if (dark) .27f else .32f)
     val onKey = if (dark) Color(0xff081318) else Color.White
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         background = bg, onBackground = ink, primary = key, onPrimary = onKey,
@@ -75,8 +81,9 @@ internal fun Studio(o: Options, dark: Boolean, body: @Composable () -> Unit) {
         secondary = key, onSecondary = onKey, outline = sub.copy(alpha = .7f),
         outlineVariant = ink.copy(alpha = .12f), error = if (dark) Color(0xffff8988) else Color(0xffb22137))
     CompositionLocalProvider(LocalOptions provides o, LocalAppDark provides dark) {
-        MaterialTheme(colorScheme = scheme, typography = type,
-            shapes = Shapes(medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp),
+        MaterialTheme(colorScheme = scheme, typography = if (phone) appleType else type,
+            shapes = if (phone) Shapes(small = RoundedCornerShape(11.dp), medium = RoundedCornerShape(14.dp),
+                large = RoundedCornerShape(18.dp), extraLarge = RoundedCornerShape(24.dp)) else Shapes(medium = RoundedCornerShape(18.dp), large = RoundedCornerShape(24.dp),
                 extraLarge = RoundedCornerShape(30.dp)), content = body)
     }
 }
@@ -98,15 +105,23 @@ internal fun Glass(modifier: Modifier = Modifier, radius: Int = 26, blur: Boolea
     val dark = c.background.luminance() < .5f
     val source = LocalGlass.current
     val strength = (o.opacity.coerceIn(60,100) / 100f)
-    val shape = RoundedCornerShape(radius.dp)
-    val base = if (dark) lerp(c.background, c.surface, .68f) else c.surface
+    val shape = RoundedCornerShape(if (o.appleUI && radius == 26) 17.dp else radius.dp)
+    val base = if (o.appleUI) c.surface else if (dark) lerp(c.background, c.surface, .68f) else c.surface
     val fill = base.copy(alpha = strength)
+    // When sampling the map isn't possible, keep sharp map labels behind the text subdued.
+    val fallback = base.copy(alpha = .8f + strength * .2f)
     val panel = if (blur && source != null && Build.VERSION.SDK_INT >= 31 && o.frost > 0) {
         Modifier.hazeEffect(source, HazeStyle(backgroundColor = base, tint = HazeTint(fill),
-            blurRadius = o.frost.dp, noiseFactor = .015f, fallbackTint = HazeTint(fill))) {
+            blurRadius = o.frost.dp, noiseFactor = .015f, fallbackTint = HazeTint(fallback))) {
             inputScale = HazeInputScale.Auto
         }
-    } else Modifier.background(fill.copy(alpha = .5f + strength * .5f))
+    } else Modifier.background(fallback)
+    if (o.appleUI) {
+        Box(modifier.shadow(8.dp, shape).clip(shape).then(panel)
+            .border(.75.dp, Brush.verticalGradient(listOf(Color.White.copy(if (dark) .26f else .95f),
+                c.onSurface.copy(.07f))), shape), content = content)
+        return
+    }
     val border = Brush.linearGradient(listOf(Color.White.copy(if (dark) .28f else .95f),
         c.onSurface.copy(.08f), c.primary.copy(.20f)))
     Box(modifier.shadow(9.dp, shape, ambientColor = Color.Black.copy(.38f),
@@ -117,6 +132,12 @@ internal fun Glass(modifier: Modifier = Modifier, radius: Int = 26, blur: Boolea
 
 @Composable
 internal fun Caption(text: String, modifier: Modifier = Modifier) {
+    if (LocalOptions.current.appleUI) {
+        Text(text.uppercase(), modifier, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium, fontSize = 12.sp, letterSpacing = .35.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        return
+    }
     Text(text.uppercase(), modifier, color = MaterialTheme.colorScheme.primary, fontFamily = Digits,
         fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.35.sp, maxLines = 1,
         overflow = TextOverflow.Ellipsis)
@@ -127,6 +148,10 @@ fun Choices(labels: List<String>, selected: Int, icons: List<ImageVector> = empt
     val c = MaterialTheme.colorScheme
     val o = LocalOptions.current
     val tick = feedback()
+    if (o.appleUI) {
+        PhoneSegments(labels, selected, icons, change)
+        return
+    }
     val index by animateFloatAsState(selected.coerceAtLeast(0).toFloat(), tween(o.duration), label = "Selection")
     BoxWithConstraints(Modifier.fillMaxWidth().clip(RoundedCornerShape(17.dp))
         .background(c.onSurface.copy(.065f)).padding(4.dp)) {
@@ -148,7 +173,7 @@ fun Choices(labels: List<String>, selected: Int, icons: List<ImageVector> = empt
                     .clickable { if (!active) { tick(); change(i) } }.padding(vertical = 6.dp),
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     if (i in icons.indices && width > 88.dp) {
-                        Icon(icons[i], null, Modifier.size(17.dp), tint = color)
+                        WayIcon(icons[i], null, Modifier.size(17.dp), tint = color)
                         Spacer(Modifier.width(6.dp))
                     }
                     Text(label, color = color, style = MaterialTheme.typography.labelLarge,
@@ -163,6 +188,10 @@ fun Choices(labels: List<String>, selected: Int, icons: List<ImageVector> = empt
 internal fun Dock(m: Planner, playing: Boolean, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val tick = feedback()
+    if (m.options.appleUI) {
+        PhoneDock(m, playing, modifier)
+        return
+    }
     Glass(modifier.widthIn(max = 372.dp).fillMaxWidth(), radius = 32) {
         Row(Modifier.padding(5.dp)) {
             listOf("Map" to Icons.Rounded.Explore, "Saved" to Icons.Rounded.Bookmarks,
@@ -177,7 +206,7 @@ internal fun Dock(m: Planner, playing: Boolean, modifier: Modifier = Modifier) {
                     }, verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center) {
                     Box {
-                        Icon(icon, null, Modifier.size(19.dp), tint = fg)
+                        WayIcon(icon, null, Modifier.size(19.dp), tint = fg)
                         if (index == 0 && playing) Box(Modifier.align(Alignment.TopEnd).size(7.dp)
                             .background(c.primary, CircleShape))
                     }
@@ -192,6 +221,7 @@ internal fun Dock(m: Planner, playing: Boolean, modifier: Modifier = Modifier) {
 
 @Composable
 internal fun Contours() {
+    if (LocalOptions.current.appleUI) return
     val c = MaterialTheme.colorScheme
     Canvas(Modifier.fillMaxWidth().height(260.dp)) {
         val origin = Offset(size.width * .83f, size.height * .14f)
@@ -216,27 +246,32 @@ internal fun Action(title: String, icon: ImageVector, modifier: Modifier, enable
     val c = MaterialTheme.colorScheme
     val palette = LocalOptions.current.palette
     val tick = feedback()
+    val phone = LocalOptions.current.appleUI
     val base = when {
         !enabled -> c.onSurface.copy(.08f)
+        phone && danger -> Color(0xffd92536)
+        phone && !secondary -> palette.appleTint(false)
         danger -> c.error.copy(.18f)
         secondary -> c.primaryContainer
         else -> c.primary
     }
     val fg = when {
         !enabled -> c.onSurface.copy(.44f)
+        phone && !secondary -> Color.White
         danger -> c.error
         secondary -> c.primary
         else -> c.onPrimary
     }
-    val end = if (base != c.primary) base else if (c.background.luminance() < .5f) palette.edge
+    val end = if (phone || base != c.primary) base else if (c.background.luminance() < .5f) palette.edge
         else lerp(base, Color.Black, .18f)
-    Row(modifier.heightIn(min = 54.dp).clip(RoundedCornerShape(18.dp))
+    Row(modifier.heightIn(min = if (phone) 50.dp else 54.dp).clip(RoundedCornerShape(if (phone) 15.dp else 18.dp))
         .background(Brush.horizontalGradient(listOf(base, end)))
         .clickable(enabled = enabled, role = Role.Button) { tick(); onClick() }.padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        Icon(icon, null, Modifier.size(if (secondary) 18.dp else 23.dp), tint = fg)
+        WayIcon(icon, null, Modifier.size(if (secondary) 18.dp else 23.dp), tint = fg)
         Spacer(Modifier.width(6.dp))
-        Text(title, color = fg, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+        Text(title, color = fg, fontFamily = if (phone) FontFamily.SansSerif else Display,
+            fontWeight = if (phone) FontWeight.SemiBold else FontWeight.Bold, fontSize = if (phone) 16.sp else 15.sp,
             maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }

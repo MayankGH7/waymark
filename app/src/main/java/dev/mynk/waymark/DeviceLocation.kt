@@ -135,7 +135,7 @@ internal fun DeviceLocationButton(renderer: VectorMap) {
                 }
             }) {
                 if (watching && here == null) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                else Icon(Icons.Rounded.MyLocation, null, Modifier.size(19.dp),
+                else WayIcon(Icons.Rounded.MyLocation, null, Modifier.size(19.dp),
                     tint = if (here != null) Color(0xff4285f4) else MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(6.dp))
                 Text(when {
@@ -145,7 +145,7 @@ internal fun DeviceLocationButton(renderer: VectorMap) {
                 })
             }
             if (watching) IconButton(onClick = { close(); renderer.recenter() }) {
-                Icon(Icons.Rounded.Close, "Hide my location", Modifier.size(19.dp))
+                WayIcon(Icons.Rounded.Close, "Hide my location", Modifier.size(19.dp))
             }
         }
     }

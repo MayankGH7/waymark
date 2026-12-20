@@ -212,7 +212,7 @@ private fun Waymark(m: Planner) {
     when (m.dialog) {
         "search" -> Search(m)
         "save" -> if (entry != null) SaveEntry(m, entry)
-        "setup" -> AlertDialog(onDismissRequest = { m.dialog = "" },
+        "setup" -> WayDialog(onDismissRequest = { m.dialog = "" },
             title = { Text("Set up mock location") },
             text = { Text("1. In Settings, open About phone and tap Build number seven times if Developer options is hidden.\n\n2. In Developer options, open Select mock location app and choose Waymark.\n\n3. Turn on location, return here and press Start. Allow location access for the foreground service.\n\nOther apps can receive simulated locations until you stop playback.") },
             confirmButton = { TextButton(onClick = {
@@ -221,7 +221,7 @@ private fun Waymark(m: Planner) {
             dismissButton = { TextButton(onClick = { ctx.settings(Settings.ACTION_DEVICE_INFO_SETTINGS) }) { Text("About phone") } })
     }
     Playback.error?.let { error ->
-        AlertDialog(onDismissRequest = { Playback.error = null }, title = { Text("Playback stopped") },
+        WayDialog(onDismissRequest = { Playback.error = null }, title = { Text("Playback stopped") },
             text = { Text(error) }, confirmButton = { TextButton(onClick = {
                 Playback.error = null; m.dialog = "setup"
             }) { Text("Setup guide") } }, dismissButton = {

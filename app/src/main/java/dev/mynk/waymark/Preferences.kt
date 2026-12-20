@@ -24,8 +24,9 @@ import kotlin.math.roundToInt
 private fun Group(name: String, body: @Composable ColumnScope.() -> Unit) {
     Caption(name, Modifier.padding(start = 6.dp, top = 11.dp))
     val c = MaterialTheme.colorScheme
-    Surface(shape = RoundedCornerShape(24.dp), color = c.surface.copy(.94f),
-        border = BorderStroke(1.dp, c.outlineVariant)) {
+    val phone = LocalOptions.current.appleUI
+    Surface(shape = RoundedCornerShape(if (phone) 16.dp else 24.dp), color = c.surface.copy(.94f),
+        border = if (phone) null else BorderStroke(1.dp, c.outlineVariant)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp), content = body)
     }
 }
@@ -35,15 +36,19 @@ internal fun Toggle(name: String, value: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     val o = LocalOptions.current
     val tick = feedback()
-    val offset by animateDpAsState(if (value) 18.dp else 0.dp, tween(o.duration), label = name)
-    val track by animateColorAsState(if (value) c.primary else c.onSurface.copy(.18f),
+    val phone = o.appleUI
+    val offset by animateDpAsState(if (value) { if (phone) 20.dp else 18.dp } else 0.dp,
+        if (phone && o.duration > 0) spring(.82f, 900f) else tween(o.duration), label = name)
+    val track by animateColorAsState(if (value) { if (phone) Color(0xff34c759) else c.primary } else c.onSurface.copy(.18f),
         tween(o.duration), label = "Switch")
     Row(Modifier.fillMaxWidth().heightIn(min = 45.dp).toggleable(value, role = Role.Switch) {
         tick()
         onChange(it)
     }, verticalAlignment = Alignment.CenterVertically) {
         Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Box(Modifier.size(48.dp, 30.dp).background(track, CircleShape).padding(4.dp)) {
+        if (phone) Box(Modifier.size(51.dp,31.dp).background(track, CircleShape).padding(2.dp)) {
+            Box(Modifier.offset(x = offset).size(27.dp).background(Color.White, CircleShape))
+        } else Box(Modifier.size(48.dp, 30.dp).background(track, CircleShape).padding(4.dp)) {
             Box(Modifier.offset(x = offset).size(22.dp).background(if (value) c.onPrimary else c.onSurface, CircleShape))
         }
     }
@@ -54,18 +59,21 @@ internal fun Toggle(name: String, value: Boolean, onChange: (Boolean) -> Unit) {
 internal fun Rail(value: Int, limits: IntRange, name: String, modifier: Modifier = Modifier, change: (Int) -> Unit) {
     val c = MaterialTheme.colorScheme
     val tick = feedback()
+    val phone = LocalOptions.current.appleUI
     val progress = ((value - limits.first).toFloat() / (limits.last - limits.first)).coerceIn(0f, 1f)
     Slider(value.toFloat(), { change(it.roundToInt()) }, modifier.semantics { contentDescription = name },
         valueRange = limits.first.toFloat()..limits.last.toFloat(), onValueChangeFinished = tick,
         thumb = {
-            Box(Modifier.size(23.dp).background(c.primary.copy(.18f), CircleShape), contentAlignment = Alignment.Center) {
+            if (phone) Box(Modifier.size(27.dp).background(Color.White, CircleShape)
+                .border(1.dp, Color.Black.copy(.12f), CircleShape))
+            else Box(Modifier.size(23.dp).background(c.primary.copy(.18f), CircleShape), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(16.dp).background(c.primary, CircleShape)
                     .border(3.dp, c.onSurface, CircleShape))
             }
         }, track = {
-            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(c.onSurface.copy(.12f))) {
+            Box(Modifier.fillMaxWidth().height(if (phone) 4.dp else 6.dp).clip(CircleShape).background(c.onSurface.copy(.12f))) {
                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight()
-                    .background(Brush.horizontalGradient(listOf(c.primary.copy(.52f), c.primary))))
+                    .background(Brush.horizontalGradient(listOf(if (phone) c.primary else c.primary.copy(.52f), c.primary))))
             }
         })
 }
@@ -75,7 +83,7 @@ private fun Range(name: String, value: Int, limits: IntRange, label: String, cha
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text(label, color = MaterialTheme.colorScheme.primary, fontFamily = Digits, fontSize = 13.sp,
+            Text(label, color = MaterialTheme.colorScheme.primary, fontFamily = numberFont, fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold)
         }
         Rail(value, limits, name, change = change)
@@ -94,13 +102,14 @@ private fun Swatches(o: Options) {
                 role = Role.RadioButton
             }.clickable {
                 tick()
-                o.accent = p.ordinal
+                if (o.appleUI) o.appleAccent = p.ordinal else o.accent = p.ordinal
             }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Box(Modifier.size(47.dp).border(2.dp, if (selected) c.primary else c.outlineVariant, CircleShape)
-                    .padding(5.dp).background(Brush.linearGradient(listOf(p.glow, p.edge, p.paper)), CircleShape),
+                Box(Modifier.size(if (o.appleUI) 39.dp else 47.dp).border(2.dp, if (selected) c.primary else c.outlineVariant, CircleShape)
+                    .padding(5.dp).then(if (o.appleUI) Modifier.background(p.appleTint(LocalAppDark.current), CircleShape)
+                        else Modifier.background(Brush.linearGradient(listOf(p.glow, p.edge, p.paper)), CircleShape)),
                     contentAlignment = Alignment.Center) {
-                    if (selected) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = Color(0xff091422))
+                    if (selected) WayIcon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = Color(0xff091422))
                 }
                 Text(p.title, fontSize = 11.sp, color = if (selected) c.primary else c.onSurfaceVariant,
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -116,17 +125,26 @@ fun Preferences(m: Planner) {
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", "Waymark 2.2.1   /   Changes save automatically")
+        Heading("Settings", if (o.appleUI) "" else "Waymark 2.3   /   Changes save automatically")
+        Group("Interface") {
+            Choices(listOf("Waymark", "Apple"), if (o.appleUI) 1 else 0,
+                listOf(Icons.Rounded.Explore, Icons.Rounded.Layers)) { o.appleUI = it == 1 }
+        }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer)
+            .background(if (o.appleUI) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.primaryContainer)
             .clickable { m.dialog = "setup" }.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Rounded.SatelliteAlt, null, tint = MaterialTheme.colorScheme.primary)
+            if (o.appleUI) PhoneBadge(Icons.Rounded.SatelliteAlt, Color(0xff007aff))
+            else WayIcon(Icons.Rounded.SatelliteAlt, null, tint = MaterialTheme.colorScheme.primary)
             Text("Mock location setup", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Icon(Icons.Rounded.ChevronRight, null)
+            WayIcon(Icons.Rounded.ChevronRight, null)
         }
         Group("Appearance") {
             Choices(listOf("System", "Light", "Dark"), o.theme) { o.theme = it }
+            if (o.appleUI) {
+                HorizontalDivider()
+                Text("Accent colour", style = MaterialTheme.typography.bodyMedium)
+            }
             Swatches(o)
             Toggle("AMOLED black in dark mode", o.oled) { o.oled = it }
             Range("Panel opacity", o.opacity, 60..100, "${o.opacity}%") { o.opacity = it }
@@ -190,7 +208,7 @@ fun Preferences(m: Planner) {
             }) { Text("Source code · MIT license") }
         }
     }
-    if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text("Clear searches and sessions?") },
+    if (clear) WayDialog(onDismissRequest = { clear = false }, title = { Text("Clear searches and sessions?") },
         text = { Text("Your saved places and routes will stay on this device.") },
         confirmButton = { TextButton(onClick = { m.library.history(null); clear = false }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { clear = false }) { Text("Cancel") } })

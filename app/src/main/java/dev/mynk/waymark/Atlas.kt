@@ -72,7 +72,7 @@ internal fun MapChoices(o: Options) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Text(names[i], Modifier.weight(1f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            if (chosen) Icon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = colors.primary)
+                            if (chosen) WayIcon(Icons.Rounded.Check, null, Modifier.size(16.dp), tint = colors.primary)
                         }
                     }
                 }
@@ -99,7 +99,7 @@ internal fun MapSheet(m: Planner, close: () -> Unit) {
         AreaDialog(m) { downloads = false }
         return
     }
-    AlertDialog(onDismissRequest = close, title = { Text("Map layers") },
+    WayDialog(sheet = true, onDismissRequest = close, title = { Text("Map layers") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 MapChoices(o)
@@ -127,10 +127,10 @@ internal fun InspectPoint(hit: MapHit, m: Planner, close: () -> Unit, select: (S
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    AlertDialog(onDismissRequest = close, title = { Text(title ?: "Map location") }, text = {
+    WayDialog(scrolls = true, onDismissRequest = close, title = { Text(title ?: "Map location") }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (category != null) Caption(category)
-            Text(point.label(), fontFamily = Digits)
+            Text(point.label(), fontFamily = numberFont)
             Text(distanceLabel(point.distance(m.selected), m.options.miles) + " from selected pin")
             if (m.options.online && Geocoder.isPresent()) {
                 if (address != null) Text(address!!)

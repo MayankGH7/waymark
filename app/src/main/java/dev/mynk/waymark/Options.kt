@@ -26,8 +26,10 @@ class Options(context: Context) {
         }
     }
     var theme by Option(2)
-    var accent by Option(0)
-    var opacity by Option(82)
+    var appleUI by Option(false)
+    var accent by Option(Palette.NEBULA.ordinal)
+    var appleAccent by Option(Palette.GLACIER.ordinal)
+    var opacity by Option(60)
     var frost by Option(16)
     var oled by Option(false)
     var pulse by Option(true)
@@ -42,7 +44,11 @@ class Options(context: Context) {
         2 -> true
         else -> appDark
     })
-    var baseMap by Option(if (initial["nightMap"] == false) 1 else 0)
+    var baseMap by Option(when (initial["nightMap"]) {
+        false -> 1
+        true -> 0
+        else -> BaseMap.choices.indexOf(BaseMap.APPLE) + 1
+    })
     var buildings by Option(true)
     var perspective by Option(false)
     var landmarks by Option(true)

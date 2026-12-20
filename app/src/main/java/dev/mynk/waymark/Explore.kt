@@ -31,6 +31,7 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
     val ctx = LocalContext.current
     val o = m.options
     val c = MaterialTheme.colorScheme
+    val phone = o.appleUI
     val session = Playback.session
     val previewing = m.preview != null
     val playing = previewing || session != null
@@ -66,6 +67,7 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
     CompositionLocalProvider(LocalGlass provides if (frosted) haze else null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth > 660.dp && maxWidth > maxHeight
+            val traySearch = phone && !expanded && !playing && !wide && maxHeight > 590.dp
             val side = if (wide && !expanded) 348.dp else 0.dp
             val space = maxHeight - nav - top
             val maxPanel = if (wide) space - 88.dp else (space * .55f).coerceAtMost(space - 216.dp)
@@ -84,12 +86,12 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
             Row(Modifier.padding(insets).padding(end = side).padding(horizontal = 14.dp, vertical = 12.dp)
                 .align(Alignment.TopCenter).widthIn(max = 620.dp).fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Glass(Modifier.weight(1f), radius = 28, blur = true) {
+                if (traySearch) Spacer(Modifier.weight(1f)) else Glass(Modifier.weight(1f), radius = 28, blur = true) {
                     Row(Modifier.fillMaxWidth().clickable(enabled = !playing && !loading) {
                         tick(); m.dialog = "search"
                     }.height(54.dp).padding(start = 16.dp, end = 14.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                        Icon(if (playing) Icons.Rounded.Sensors else Icons.Rounded.Search,
+                        WayIcon(if (playing) Icons.Rounded.Sensors else Icons.Rounded.Search,
                             if (playing) null else "Place or coordinates", Modifier.size(22.dp), tint = c.primary)
                         Text(when {
                             previewing -> "Preview only"
@@ -99,14 +101,14 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                             fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Glass(radius = 28) {
+                Glass(radius = if (phone) 19 else 28) {
                     Row(Modifier.height(54.dp).padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { tick(); layers = true }) {
-                            Icon(Icons.Rounded.Layers, "Map styles", Modifier.size(21.dp))
+                            WayIcon(Icons.Rounded.Layers, "Map styles", Modifier.size(22.dp), if (phone) c.primary else c.onSurface)
                         }
                         VerticalDivider(Modifier.height(19.dp))
                         IconButton(onClick = ::togglePanel) {
-                            Icon(if (expanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                            WayIcon(if (expanded) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
                                 if (expanded) "Show controls" else "Expand map", Modifier.size(23.dp))
                         }
                     }
@@ -130,18 +132,18 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
             Column(Modifier.align(if (wide && !expanded) Alignment.BottomEnd else Alignment.BottomCenter)
                 .padding(insets).widthIn(max = if (wide && !expanded) side else 525.dp).fillMaxWidth()
                 .onSizeChanged { covered = with(density) { it.height.toDp() } }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = if (phone) 9.dp else 12.dp, vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (expanded) {
                     Glass(Modifier.offset { IntOffset(0, travel.roundToInt()) }.then(handle), radius = 30) {
                         Row(Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             TextButton(onClick = ::togglePanel) {
-                                Icon(Icons.Rounded.KeyboardArrowUp, null)
+                                WayIcon(Icons.Rounded.KeyboardArrowUp, null)
                                 Text(if (playing) "Playback" else "Controls")
                             }
                             if (playing) TextButton(onClick = { control("stop") }) {
-                                Icon(Icons.Rounded.Stop, null, tint = c.error)
+                                WayIcon(Icons.Rounded.Stop, null, tint = c.error)
                                 Text("Stop", color = c.error)
                             }
                         }
@@ -157,31 +159,41 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                                 contentAlignment = Alignment.Center) {
                                 Box(Modifier.width(38.dp).height(4.dp).background(c.onSurface.copy(.30f), CircleShape))
                             }
+                            if (traySearch) PhoneSearch(!loading) { tick(); m.dialog = "search" }
                             if (!playing) Choices(listOf("Point", "Route", "Circle"), m.mode,
                                 listOf(Icons.Rounded.Place, Icons.Rounded.Route, Icons.Rounded.Radar)) {
                                 if (!loading) m.mode = it
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (phone) {
+                                    PhoneBadge(if (route) Icons.Rounded.Route else Icons.Rounded.Place,
+                                        if (route) Color(0xff6c58ed) else Color(0xffff4059))
+                                    Spacer(Modifier.width(10.dp))
+                                }
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Caption(when {
+                                    val pinLabel = when {
                                         paused -> "Paused"
                                         previewing -> "Preview  /  no GPS output"
                                         playing -> "Live  /  mock GPS"
                                         m.mode == 1 -> "${path.size} points  /  ${distanceLabel(track?.length ?: 0.0, o.miles)}"
                                         m.mode == 2 -> "Centre  /  ${distanceLabel(track?.length ?: 0.0, o.miles)} loop"
                                         else -> m.selectedTitle ?: "Selected pin"
-                                    })
-                                    Text(cursor.label(), fontFamily = Digits, fontSize = 16.sp,
-                                        fontWeight = FontWeight.SemiBold, letterSpacing = (-.55).sp,
+                                    }
+                                    if (phone) Text(pinLabel, style = MaterialTheme.typography.titleMedium,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis) else Caption(pinLabel)
+                                    Text(cursor.label(), fontFamily = numberFont, fontSize = if (phone) 14.sp else 16.sp,
+                                        color = if (phone) c.onSurfaceVariant else c.onSurface,
+                                        fontWeight = if (phone) FontWeight.Normal else FontWeight.SemiBold,
+                                        letterSpacing = if (phone) 0.sp else (-.55).sp,
                                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 }
                                 IconButton(onClick = {
                                     ctx.getSystemService(android.content.ClipboardManager::class.java)
                                         .setPrimaryClip(ClipData.newPlainText("Coordinates", cursor.label()))
                                     ctx.message("Coordinates copied")
-                                }) { Icon(Icons.Rounded.ContentCopy, "Copy coordinates", Modifier.size(19.dp), tint = c.onSurfaceVariant) }
+                                }) { WayIcon(Icons.Rounded.ContentCopy, "Copy coordinates", Modifier.size(19.dp), tint = c.onSurfaceVariant) }
                                 if (!playing) IconButton(enabled = valid && !loading, onClick = { tick(); m.dialog = "save" }) {
-                                    Icon(Icons.Rounded.BookmarkAdd, "Save", tint = if (valid) c.primary else c.outline)
+                                    WayIcon(Icons.Rounded.BookmarkAdd, "Save", tint = if (valid) c.primary else c.outline)
                                 }
                             }
                             if (!playing && m.mode == 1) {
@@ -190,23 +202,23 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                                         m.edit(m.stops + m.selected)
                                     }, enabled = !loading && m.stops.size < 5000 && m.selected != m.stops.lastOrNull(),
                                         modifier = Modifier.weight(1f), contentPadding = PaddingValues(5.dp)) {
-                                        Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
+                                        WayIcon(Icons.Rounded.Add, null, Modifier.size(18.dp))
                                         Text("Add point")
                                     }
                                     IconButton(onClick = {
                                         m.stops = m.original ?: m.stops.dropLast(1); m.original = null
-                                    }, enabled = (path.isNotEmpty() || m.original != null) && !loading) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo") }
+                                    }, enabled = (path.isNotEmpty() || m.original != null) && !loading) { WayIcon(Icons.AutoMirrored.Rounded.Undo, "Undo") }
                                     IconButton(onClick = { m.edit(m.stops.reversed()) },
-                                        enabled = valid && !loading) { Icon(Icons.Rounded.SwapHoriz, "Reverse route") }
+                                        enabled = valid && !loading) { WayIcon(Icons.Rounded.SwapHoriz, "Reverse route") }
                                     IconButton(onClick = { roadDialog = true },
-                                        enabled = o.online && path.size >= 2 && !loading) { Icon(Icons.AutoMirrored.Rounded.AltRoute, "Follow roads") }
+                                        enabled = o.online && path.size >= 2 && !loading) { WayIcon(Icons.AutoMirrored.Rounded.AltRoute, "Follow roads") }
                                     IconButton(onClick = { m.edit(emptyList()) },
-                                        enabled = path.isNotEmpty() && !loading) { Icon(Icons.Rounded.Clear, "Clear route") }
+                                        enabled = path.isNotEmpty() && !loading) { WayIcon(Icons.Rounded.Clear, "Clear route") }
                                 }
                                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                                 else Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { draw = !draw }) {
-                                        Icon(if (draw) Icons.Rounded.Check else Icons.Rounded.Gesture, null, Modifier.size(19.dp))
+                                        WayIcon(if (draw) Icons.Rounded.Check else Icons.Rounded.Gesture, null, Modifier.size(19.dp))
                                         Spacer(Modifier.width(4.dp))
                                         Text(if (draw) "Done" else "Draw")
                                     }
@@ -236,8 +248,8 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                                     verticalAlignment = Alignment.CenterVertically) {
                                     val speed = (session?.options ?: o).speedText
                                     Text(if (paused) "Paused" else if (previewing) "Preview · 20 s max" else speed,
-                                        fontFamily = Digits, fontWeight = FontWeight.SemiBold, color = c.primary)
-                                    Text("${(percent * 100).roundToInt()}%", fontFamily = Digits, fontSize = 13.sp)
+                                        fontFamily = numberFont, fontWeight = FontWeight.SemiBold, color = c.primary)
+                                    Text("${(percent * 100).roundToInt()}%", fontFamily = numberFont, fontSize = 13.sp)
                                 }
                                 LinearProgressIndicator(progress = { percent }, modifier = Modifier.fillMaxWidth(),
                                     trackColor = c.onSurface.copy(.12f))
@@ -245,7 +257,7 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                             if (!playing) {
                                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { m.tab = 2 }
                                     .padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Rounded.Tune, null, Modifier.size(16.dp), tint = c.primary)
+                                    WayIcon(Icons.Rounded.Tune, null, Modifier.size(16.dp), tint = c.primary)
                                     Spacer(Modifier.width(7.dp))
                                     Text(if (route) "${o.speedText}    ·    ${if (o.loop) "Loop" else "Once"}    ·    ${o.tickMs} ms"
                                         else "±${o.accuracy} m    ·    Alt ${o.altitude} m    ·    ${o.tickMs} ms",
@@ -267,13 +279,13 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                             }
                         }
                     }
-                    Dock(m, playing)
+                    Dock(m, playing, if (phone) Modifier.padding(horizontal = 12.dp) else Modifier)
                 }
             }
         }
     }
     if (layers) MapSheet(m) { layers = false }
-    if (variants.isNotEmpty()) AlertDialog(onDismissRequest = { variants = emptyList() },
+    if (variants.isNotEmpty()) WayDialog(onDismissRequest = { variants = emptyList() },
         title = { Text("Choose a route") }, text = {
             Column {
                 for ((index, item) in variants.withIndex()) {
@@ -285,7 +297,7 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                 }
             }
         }, confirmButton = { TextButton(onClick = { variants = emptyList() }) { Text("Cancel") } })
-    if (roadDialog) AlertDialog(onDismissRequest = { roadDialog = false },
+    if (roadDialog) WayDialog(scrolls = true, onDismissRequest = { roadDialog = false },
         title = { Text("Follow roads?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {

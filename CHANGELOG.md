@@ -1,5 +1,12 @@
 # Waymark changelog
 
+## 2.3.0
+
+- **Waymark** remains the default interface. New installations start with the **Apple style** map, **Nebula** accent, **60%** panel opacity and **16 dp** glass blur. Updates keep explicitly saved preferences.
+- Switch to **Settings → Interface → Apple** for an iPhone-inspired layout with original symbols, a floating tab bar, grouped settings, sliding selectors and a separate blue accent. Switch back at any time without losing your map choice or Waymark accent.
+- On taller phones Search moves into the Apple map tray. Drag the Map layers heading down to close it. In Saved, swipe left to reveal Delete. Removing a saved item still requires confirmation.
+- Both interfaces use the same OpenStreetMap data. The controls use a stronger tint where live blur is unavailable to keep street names from interfering with the text.
+
 ## 2.2.1
 
 - Google style and Apple style now follow the app theme by default, including Android day and night changes when Appearance is set to System. Google style uses cool blue roads at night. Apple style keeps warm amber main roads.
