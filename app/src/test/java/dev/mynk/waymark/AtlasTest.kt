@@ -13,7 +13,7 @@ class AtlasTest {
         assertEquals(BaseMap.MINIMAL, BaseMap.resolve(2, false))
         assertEquals(BaseMap.NIGHT, BaseMap.resolve(3, false))
         assertEquals(BaseMap.OBSIDIAN, BaseMap.resolve(-100, true))
-        assertEquals(4, BaseMap.entries.count { it.colors != null })
+        assertEquals(6, BaseMap.entries.count { it.colors != null })
         assertTrue(BaseMap.entries.all { it.url.startsWith("https://tiles.openfreemap.org/styles/") })
     }
 

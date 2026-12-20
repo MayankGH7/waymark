@@ -29,11 +29,36 @@ private val spaces = Regex("[^\\p{L}\\p{M}\\p{N}]+")
 private fun String.folded() = Normalizer.normalize(lowercase(Locale.ROOT), Normalizer.Form.NFD)
     .replace(marks, "").replace(spaces, " ").trim()
 
+internal const val UNNAMED_PIN = "Dropped pin"
+
+private val whitespace = Regex("""\s+""")
+internal fun placeTitle(name: String?): String? {
+    val clean = name?.trim()?.replace(whitespace, " ") ?: return null
+    if (clean.isBlank() || clean == UNNAMED_PIN || (coordinateInput(clean) && Point.parse(clean) != null)) return null
+    return clean.take(80).dropLastWhile { it.isHighSurrogate() }
+}
+
+// Historical point sessions once stored the coordinate itself as their name.
+// Only an exact pin match can supply a missing name, never a nearby landmark.
+internal fun pointNames(entries: List<Entry>): Map<Point, String> = buildMap {
+    for (entry in entries) {
+        if (entry.route) continue
+        val name = placeTitle(entry.name) ?: continue
+        putIfAbsent(entry.points.first(), name)
+    }
+}
+
 internal fun localMatches(query: String, saved: List<Entry>, recent: List<Entry>): List<Place> {
     val words = query.folded().split(" ")
+    val names = pointNames(saved + recent)
     fun hits(entries: List<Entry>, source: Origin) = entries.asSequence()
-        .filter { !it.route && (query.isBlank() || words.all { word -> word in it.name.folded() }) }
-        .map { Place(it.name, it.points.first().label(), it.points.first(), source) }
+        .filterNot { it.route }
+        .map {
+            val point = it.points.first()
+            val title = placeTitle(it.name) ?: names[point] ?: UNNAMED_PIN
+            Place(title, point.label(), point, source)
+        }
+        .filter { item -> query.isBlank() || words.all { word -> word in item.name.folded() } }
         .take(8).toList()
     return hits(saved, Origin.SAVED) + hits(recent, Origin.RECENT)
 }
@@ -63,8 +88,11 @@ internal fun rankPlaces(query: String, places: List<Place>, centre: Point?): Lis
     }
     val out = mutableListOf<Place>()
     for ((place, _) in scored.sortedByDescending { it.second }) {
-        if (out.none { it.point.distance(place.point) < 3 ||
-                (it.name.folded() == place.name.folded() && it.point.distance(place.point) < 120) })
+        if (out.none {
+                val distance = it.point.distance(place.point)
+                if (place.name == UNNAMED_PIN || it.name == UNNAMED_PIN) it.point == place.point
+                else distance < 3 || (it.name.folded() == place.name.folded() && distance < 120)
+            })
             out.add(place)
         if (out.size == 12) break
     }
@@ -156,4 +184,16 @@ internal class PlaceSearch(private val context: Context) {
         } catch (e: CancellationException) { throw e }
           catch (_: Exception) { matches ?: throw IOException("Search unavailable") }
     }
+}
+
+// Only called for an explicit, confirmed request. Reverse lookups can suggest
+// a nearby feature and cannot recreate a search term discarded by older builds.
+internal suspend fun nearbyTitle(point: Point): String? {
+    val url = "https://photon.komoot.io/reverse".toHttpUrl().newBuilder()
+        .addQueryParameter("lat", point.lat.toString())
+        .addQueryParameter("lon", point.lon.toString())
+        .addQueryParameter("radius", "0.15")
+        .addQueryParameter("limit", "1").build()
+    val result = photon(url).firstOrNull() ?: return null
+    return placeTitle(result.name)
 }

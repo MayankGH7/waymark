@@ -34,8 +34,25 @@ class Planner(app: Application) : AndroidViewModel(app) {
     val library = Library(app)
     var tab by mutableIntStateOf(0)
     var mode by mutableIntStateOf(0)
-    var selected by mutableStateOf(LastMock(app).read()
+    private var pin by mutableStateOf(LastMock(app).read()
         ?: library.recent.firstOrNull()?.points?.firstOrNull() ?: Point(28.6129, 77.2295))
+    private var pinName by mutableStateOf<String?>(null)
+    var selected: Point
+        get() = pin
+        set(value) { pin = value; pinName = null }
+
+    val selectedTitle get() = pinName ?: library.nameAt(selected, options.history)
+    internal fun select(point: Point, name: String? = null) {
+        selected = point
+        pinName = placeTitle(name)
+    }
+
+    internal fun choosePlace(place: Place) {
+        val name = if (place.origin == Origin.COORDINATES) null else placeTitle(place.name)
+        jump(place.point, name)
+        if (options.history) library.rememberPin(Entry(selectedTitle ?: UNNAMED_PIN, listOf(place.point)))
+    }
+
     var stops by mutableStateOf<List<Point>>(emptyList())
     var original by mutableStateOf<List<Point>?>(null)
     var focus by mutableIntStateOf(0)
@@ -52,8 +69,8 @@ class Planner(app: Application) : AndroidViewModel(app) {
         stops = points
     }
 
-    fun jump(point: Point) {
-        selected = point
+    fun jump(point: Point, name: String? = null) {
+        select(point, name)
         focus++
     }
 
@@ -61,7 +78,7 @@ class Planner(app: Application) : AndroidViewModel(app) {
         mode = if (entry.route) 1 else 0
         stops = if (entry.route) entry.points else emptyList()
         original = null
-        jump(entry.points.first())
+        jump(entry.points.first(), entry.name.takeUnless { entry.route })
         tab = 0
     }
 
@@ -147,8 +164,9 @@ private fun Waymark(m: Planner) {
         }
     }
     val track = remember(path) { path.takeIf { it.isNotEmpty() }?.let(::Track) }
-    val entry = remember(path) {
-        if (path.isEmpty()) null else Entry(if (path.size == 1) path.first().label()
+    val title = if (path.size == 1 && path.first() == m.selected) m.selectedTitle else null
+    val entry = remember(path, title) {
+        if (path.isEmpty()) null else Entry(if (path.size == 1) title ?: UNNAMED_PIN
             else "Route · ${path.size} points", path)
     }
     val hasFix = Playback.fix != null

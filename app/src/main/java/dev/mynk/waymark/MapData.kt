@@ -6,7 +6,10 @@ import kotlin.math.abs
 enum class BaseMap(val title: String, val slug: String) {
     STREETS("Streets", "bright"), MINIMAL("Minimal", "positron"), NIGHT("Night", "dark"),
     OBSIDIAN("Obsidian", "dark"), MIDNIGHT("Midnight", "dark"),
-    PAPER("Paper", "bright"), MONO("Mono", "positron");
+    PAPER("Paper", "bright"), MONO("Mono", "positron"),
+    GOOGLE("Google style", "bright"), APPLE("Apple style", "bright");
+
+    val city get() = this == GOOGLE || this == APPLE
 
     val dark get() = slug == "dark"
 
@@ -86,4 +89,19 @@ internal fun displayPoint(track: Track, before: Fix, after: Fix, t: Float): Poin
     if (t <= 0f) return before.point
     val fraction = before.fraction + (after.fraction - before.fraction) * t
     return track.at(track.length * fraction, false).point
+}
+
+internal data class MapHit(val point: Point, val name: String?, val category: String? = null)
+
+internal fun mapHit(feature: org.maplibre.geojson.Feature, tapped: Point, useFeatureLocation: Boolean): MapHit? {
+    fun field(key: String) = feature.getStringProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
+    val title = listOf("name:en", "name_en", "name", "name:latin")
+        .firstNotNullOfOrNull { field(it) }?.take(100) ?: return null
+    val geometry = feature.geometry() as? GeoPoint
+    val pin = if (useFeatureLocation && geometry != null)
+        runCatching { Point(geometry.latitude(), geometry.longitude()) }.getOrDefault(tapped)
+    else tapped
+    val category = (field("subclass") ?: field("class"))?.replace('_', ' ')
+        ?.replaceFirstChar { it.uppercase() }?.take(48)
+    return MapHit(pin, title, category)
 }

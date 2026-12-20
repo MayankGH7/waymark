@@ -51,8 +51,9 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
     val coordinate = remember(query) { Point.parse(query) }
     val numeric = coordinateInput(query)
     val centre = if (near) anchor else null
-    val local = remember(query, m.library.saved, m.library.recent, m.options.history) {
-        localMatches(query, m.library.saved, if (m.options.history) m.library.recent else emptyList())
+    val pins = if (m.options.history) m.library.recentPins else emptyList()
+    val local = remember(query, m.library.saved, pins) {
+        localMatches(query, m.library.saved, pins)
     }
     val fetch = online && !numeric && coordinate == null && query.isNotEmpty() &&
         (query.length >= 2 || submit > 0)
@@ -65,9 +66,9 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
     }
     val scroll = rememberLazyListState()
     fun close() { keyboard?.hide(); m.dialog = "" }
-    fun choose(point: Point) { m.jump(point); close() }
+    fun choose(place: Place) { m.choosePlace(place); close() }
     fun searchNow() {
-        if (coordinate != null) choose(coordinate)
+        if (coordinate != null) choose(results.first())
         else { keyboard?.hide(); submit++ }
     }
 
@@ -119,11 +120,15 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
             else Spacer(Modifier.height(2.dp))
             LazyColumn(Modifier.fillMaxWidth().weight(1f), state = scroll) {
                 if (query.isEmpty() && results.isNotEmpty()) item {
-                    Text("Saved and recent", Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
-                        fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("Saved and recent", Modifier.weight(1f).padding(vertical = 12.dp),
+                            fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                        if (online && m.options.history) FindNames(m, results)
+                    }
                 }
                 items(results) { place ->
-                    Suggestion(place, anchor, m.options.miles) { choose(place.point) }
+                    Suggestion(place, anchor, m.options.miles) { choose(place) }
                 }
                 if (failed || (results.isEmpty() && !busy)) item {
                     val hint = when {
@@ -185,4 +190,41 @@ private fun Suggestion(place: Place, anchor: Point, miles: Boolean, choose: () -
             style = MaterialTheme.typography.labelSmall, fontFamily = Digits)
     }
     HorizontalDivider(Modifier.padding(start = 69.dp))
+}
+
+@Composable
+private fun FindNames(m: Planner, results: List<Place>) {
+    val pending = results.filter { it.origin == Origin.RECENT && it.name == UNNAMED_PIN }.map { it.point }
+    var request by remember { mutableStateOf<List<Point>?>(null) }
+    var progress by remember { mutableIntStateOf(0) }
+    var running by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    if (pending.isNotEmpty()) TextButton(onClick = { request = pending; progress = 0 }) { Text("Find names") }
+    val points = request ?: return
+    fun close() { running = false; request = null }
+    AlertDialog(onDismissRequest = ::close, title = { Text("Find missing place names?") },
+        text = {
+            if (running) Text("Looking up pin ${progress + 1} of ${points.size}…")
+            else Text("Send the coordinates of ${points.size} unnamed recent pins to Photon? Waymark saves the nearest names on this device. They may differ from your original searches.")
+        }, confirmButton = {
+            if (!running) TextButton(onClick = { running = true }) { Text("Find names") }
+        }, dismissButton = { TextButton(onClick = ::close) { Text(if (running) "Stop" else "Cancel") } })
+    if (running) LaunchedEffect(points) {
+        var found = 0
+        for ((i, point) in points.withIndex()) {
+            progress = i
+            if (i > 0) delay(1100)
+            if (!m.options.online || !m.options.history) break
+            val title = try { nearbyTitle(point) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+            ensureActive()
+            if (title != null && m.options.history) {
+                m.library.fillMissingName(point, title)
+                found++
+            }
+        }
+        close()
+        ctx.message("Found names for $found of ${points.size} pins")
+    }
 }

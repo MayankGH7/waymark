@@ -18,9 +18,13 @@ In **Settings → Appearance**, choose Obsidian, Glacier, Nebula, Solar or Auror
 
 Mock locations affect other apps on the device. Use a test device and stop playback before navigating. Android flags simulated fixes as mock. Apps that filter mock fixes or use another provider may ignore them.
 
-## Live search in 1.3
+## Live search and recent places
 
 Tap the search bar and type two or more characters for online suggestions. Select a row to move the pin. Saved places and recent pins work offline, as do decimal coordinate pairs. Distances are measured from the map centre. **Near map** uses an approximate map centre to prioritise nearby places. **Worldwide** omits that hint. A short delay, automatic cancellation and a per-dialog cache reduce network requests.
+
+Selecting a suggestion remembers the place name and coordinate locally when history is enabled. The search list shows the name above one coordinate line. Set **Settings → Privacy & storage → Keep recent searches and sessions** to disable recording or **Clear history** to remove both histories. Up to 20 recent pin selections are retained separately from the session list. Typed queries are never stored in search history.
+
+For older entries that only contain coordinates, exact matches use an existing saved name. Otherwise Waymark shows **Dropped pin**. When online, **Find names** in Search offers to look up the unnamed recent pins currently listed. After confirmation, Photon receives their coordinates one at a time. It can suggest a nearby place, which may differ from the original selection. Stop cancels outstanding requests. Resolved names stay on the device alongside the existing entries.
 
 ## Location updates in 1.2
 
@@ -29,12 +33,19 @@ Tap the search bar and type two or more characters for online suggestions. Selec
 - **Settings → Location signal → Google fused location** is enabled by default in standard builds. Waymark sends the same timed sample to Android GPS, the optional network provider and Google Play services. **Google location live** confirms that Play services accepted a sample. Each receiving app controls its own refresh rate and filtering.
 - The [Google location API](https://developers.google.com/android/reference/com/google/android/gms/location/FusedLocationProviderClient) uses device-wide mock mode for fused clients during playback. Stop requests a return to normal operation. Android providers continue if Google Play services is unavailable or rejects a sample. Check the playback status if another app stops moving.
 
-## Vector maps in 2.1
+## Vector maps
 
-Open **Map layers** beside Search. Auto pairs Obsidian with dark mode and Paper with light mode. Midnight, Mono, Streets, Minimal and Night are also available. The original three manual style choices retain their saved IDs. No map or routing credentials are needed for this private build.
+Open **Map layers** beside Search. The two city styles use Waymark artwork rendered by MapLibre over OpenFreeMap data. Google Maps and Apple Maps are visual references only. No Google or Apple map tiles, logos, business listings or mapping SDKs are bundled.
+
+- **Google style** uses blue-grey major roads, mint parks, bright blue water and round category icons. It keeps more points of interest visible in dense areas.
+- **Apple style** uses warmer neighbourhoods, golden main roads, rounded-square icons and more spacing between place labels.
+
+Both styles distinguish commercial, educational, hospital, residential and industrial areas. Category symbols, park names, streets and house numbers appear progressively with zoom and depend on local OpenStreetMap coverage. Both can reuse a downloaded Streets or Paper area.
+
+Auto pairs Obsidian with dark mode and Paper with light mode. Midnight, Mono, Streets, Minimal and Night are also available. The original three manual style choices retain their saved IDs. No map or routing credentials are needed for this private build.
 
 - Tap **3D** and zoom to street level (15+) for raised buildings where OpenMapTiles has footprints. Missing heights use an estimate. Two fingers rotate or tilt the map. The compass restores north and a flat view.
-- Show or hide buildings, roads, rail and transit, or place icons. Coverage varies by style. In Point mode tap place icons on Streets or Paper. Long-press to inspect a location, see the straight-line distance from the current pin or request an address.
+- Show or hide buildings, roads, rail and transit, or place icons. Coverage varies by style. In Point mode tap place icons on Streets, Paper or either new city style. A place label selects the feature location when available. A long press keeps the exact spot you pressed. Long-press to inspect a location, see the straight-line distance from the current pin or request an address.
 - Use **Fit route** to see the whole track. Free keeps the camera independent. Follow centres on the moving pin. Cinematic tilts and turns into the route. Panning during following pauses the camera until **Resume follow**. The selected mode and optional speed-based zoom are under Map layers.
 - Playback interpolates the on-screen marker between samples along the track, except with random offset or reduced motion. It never changes the published fix cadence. Lightweight map limits rendering to 30 fps, removes blur and raised buildings and disables pulsing and interpolation.
 - Under **Map layers → Offline areas**, save a 3 × 3 km square around the selected pin for zoom levels 8–16. Stay in the dialog until it says Ready. Closing pauses an unfinished area. Resume or remove it in the same menu. To reuse it offline select the saved style and centre the map on that area. New searches and road routing still need a connection. The download tool excludes latitudes beyond 80° and squares crossing the date line.

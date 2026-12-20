@@ -109,7 +109,8 @@ fun Saved(m: Planner, playing: Boolean) {
                         Icon(if (item.route) Icons.Rounded.Route else Icons.Rounded.Place, null,
                             Modifier.size(44.dp).background(c.primaryContainer, RoundedCornerShape(15.dp)).padding(10.dp), tint = c.primary)
                         Column(Modifier.weight(1f)) {
-                            Text(item.name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (item.route) item.name else placeTitle(item.name)
+                                ?: library.nameAt(item.points.first(), m.options.history) ?: UNNAMED_PIN, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(if (item.route) distanceLabel(remember(item) { Track(item.points).length }, m.options.miles)
                                 else item.points.first().label(), fontSize = 12.sp, fontFamily = Digits, color = c.onSurfaceVariant)
                         }
@@ -135,7 +136,7 @@ fun Saved(m: Planner, playing: Boolean) {
 
 @Composable
 fun SaveEntry(m: Planner, entry: Entry) {
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(if (entry.route) "" else placeTitle(entry.name).orEmpty()) }
     val ctx = LocalContext.current
     AlertDialog(onDismissRequest = { m.dialog = "" }, title = { Text(if (entry.route) "Save route" else "Save place") },
         text = { OutlinedTextField(name, { name = it.take(80) }, label = { Text("Name") }, singleLine = true) },

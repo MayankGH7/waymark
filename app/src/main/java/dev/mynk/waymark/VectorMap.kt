@@ -226,7 +226,7 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         editing = draft != null
         layers?.update(draft ?: path, pin ?: cursor)
     }
-    var inspect: (Point, String?) -> Unit = { _, _ -> }
+    var inspect: (MapHit) -> Unit = {}
     var north by mutableFloatStateOf(0f)
         private set
     var tilted by mutableStateOf(false)
@@ -259,7 +259,7 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
             ready.addOnMapLongClickListener { pos ->
                 if (pos.latitude !in -90.0..90.0) return@addOnMapLongClickListener false
                 val point = Point(pos.latitude, pos.wrap().longitude)
-                inspect(point, place(ready, pos))
+                inspect(place(ready, pos) ?: MapHit(point, null))
                 true
             }
             applyInsets(ready)
@@ -275,7 +275,7 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
                 val point = Point(position.latitude, position.wrap().longitude)
                 if (!playing && model.mode == 0 && base?.slug == "bright") {
                     val poi = place(ready, position, true)
-                    if (poi != null) inspect(point, poi) else tap(point)
+                    if (poi != null) inspect(poi) else tap(point)
                 } else tap(point)
                 true
             }
@@ -295,16 +295,13 @@ internal class VectorMap(context: Context, private val model: Planner, initial: 
         }
     }
 
-    private fun place(ready: MapLibreMap, pos: LatLng, poiOnly: Boolean = false): String? {
+    private fun place(ready: MapLibreMap, pos: LatLng, poiOnly: Boolean = false): MapHit? {
         if (loading || failed) return null
         val p = ready.projection.toScreenLocation(pos)
         val hits = if (poiOnly) ready.queryRenderedFeatures(p, "poi_r20","poi_r7","poi_r1","poi_transit")
             else ready.queryRenderedFeatures(p)
-        return hits.firstNotNullOfOrNull { feature ->
-            listOf("name:en", "name", "name_en").firstNotNullOfOrNull { key ->
-                feature.getStringProperty(key)?.takeIf { it.isNotBlank() }?.take(100)
-            }
-        }
+        val tapped = Point(pos.latitude, pos.wrap().longitude)
+        return hits.firstNotNullOfOrNull { mapHit(it, tapped, poiOnly) }
     }
 
     fun update(style: BaseMap, color: Int, trace: List<Point>, point: Point, live: Boolean,

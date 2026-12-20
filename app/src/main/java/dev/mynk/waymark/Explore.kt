@@ -73,9 +73,9 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
             val bottom = nav + if (wide && !expanded) 4.dp else covered
             MapPanel(m, session?.entry?.points ?: path, cursor, playing,
                 PaddingValues(start = left, top = top + 74.dp, end = right + side, bottom = bottom),
-                !playing && !loading, draw && m.mode == 1, session?.track ?: track) { point ->
+                !playing && !loading, draw && m.mode == 1, session?.track ?: track) { point, name ->
                 if (!playing && !loading) {
-                    m.selected = point
+                    m.select(point, name)
                     tick()
                 }
             }
@@ -169,7 +169,7 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                                         playing -> "Live  /  mock GPS"
                                         m.mode == 1 -> "${path.size} points  /  ${distanceLabel(track?.length ?: 0.0, o.miles)}"
                                         m.mode == 2 -> "Centre  /  ${distanceLabel(track?.length ?: 0.0, o.miles)} loop"
-                                        else -> "Selected pin"
+                                        else -> m.selectedTitle ?: "Selected pin"
                                     })
                                     Text(cursor.label(), fontFamily = Digits, fontSize = 16.sp,
                                         fontWeight = FontWeight.SemiBold, letterSpacing = (-.55).sp,

@@ -53,7 +53,7 @@ fun InputStream.boundedText(): String = bufferedReader().use { reader ->
     text.toString()
 }
 
-const val USER_AGENT = "Waymark/2.1 (dev.mynk.waymark; https://gitlab.com/MayankGL7/waymark)"
+const val USER_AGENT = "Waymark/2.2 (dev.mynk.waymark; https://gitlab.com/MayankGL7/waymark)"
 
 internal enum class Routing(val label: String, val server: String) {
     DRIVE("Drive", "router.project-osrm.org"),
@@ -104,6 +104,35 @@ class Library(context: Context) {
     var recent by mutableStateOf(read("recent"))
         private set
 
+    private var searches by mutableStateOf(read("searches"))
+    val hasHistory get() = searches.isNotEmpty() || recent.isNotEmpty()
+    internal val recentPins get() = (searches + recent.filterNot { it.route }).distinctBy { it.points.first() }
+
+    fun nameAt(point: Point, history: Boolean): String? {
+        val entries = if (history) saved + searches + recent else saved
+        return entries.firstNotNullOfOrNull { item ->
+            if (!item.route && item.points.first() == point) placeTitle(item.name) else null
+        }
+    }
+
+    internal fun rememberPin(entry: Entry) {
+        if (entry.route) return
+        val name = placeTitle(entry.name) ?: nameAt(entry.points.first(), true) ?: UNNAMED_PIN
+        searches = (listOf(entry.copy(name = name)) + searches.filter { it.points != entry.points }).take(20)
+        prefs.edit().putString("searches", encode(searches)).apply()
+    }
+
+    internal fun fillMissingName(point: Point, value: String) {
+        val name = placeTitle(value) ?: return
+        fun update(items: List<Entry>) = items.map {
+            if (!it.route && it.points.first() == point && placeTitle(it.name) == null) it.copy(name = name)
+            else it
+        }
+        recent = update(recent)
+        searches = update(searches)
+        prefs.edit().putString("recent", encode(recent)).putString("searches", encode(searches)).apply()
+    }
+
     fun save(items: List<Entry>): Boolean {
         if (items.size > 2000 || items.sumOf { it.points.size } > 30000) return false
         prefs.edit().putString("saved", encode(items)).apply()
@@ -112,6 +141,10 @@ class Library(context: Context) {
     }
 
     fun history(entry: Entry?) {
+        if (entry == null) {
+            searches = emptyList()
+            prefs.edit().remove("searches").apply()
+        } else if (!entry.route) rememberPin(entry)
         recent = if (entry == null) emptyList() else (listOf(entry) + recent.filter { it.points != entry.points })
             .take(20).let { entries ->
                 var count = 0

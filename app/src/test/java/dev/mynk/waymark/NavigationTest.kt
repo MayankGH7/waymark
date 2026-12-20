@@ -141,4 +141,62 @@ class NavigationTest {
         onNodeWithContentDescription("Undo").performSemanticsAction(OnClick)
         runOnIdle { org.junit.Assert.assertEquals(initial, plan.stops) }
     }
+
+    @Test fun namedSearchSurvivesAReopenAndClearRemovesIt() = with(screen) {
+        val model = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+        val app = model.getApplication<android.app.Application>()
+        val point = Point(28.6129,77.2295)
+        runOnIdle {
+            model.options.history = true
+            model.library.history(null)
+            model.library.save(emptyList())
+            model.choosePlace(Place("India Gate", "New Delhi", point, Origin.PHOTON))
+            org.junit.Assert.assertEquals("India Gate", model.selectedTitle)
+            org.junit.Assert.assertEquals("India Gate", Library(app).recentPins.single().name)
+            model.selected = Point(12.0, 13.0)
+            org.junit.Assert.assertNull(model.selectedTitle)
+            model.dialog = "search"
+        }
+        onNodeWithText("India Gate").assertIsDisplayed().performSemanticsAction(OnClick)
+        runOnIdle {
+            org.junit.Assert.assertEquals(point, model.selected)
+            org.junit.Assert.assertEquals("India Gate", model.selectedTitle)
+            model.library.history(null)
+            model.options.history = false
+            model.choosePlace(Place("India Gate", "Delhi", point, Origin.PHOTON))
+            org.junit.Assert.assertFalse(Library(app).hasHistory)
+            model.options.history = true
+        }
+    }
+
+    @Test fun legacyNameRepairKeepsThePinAndDoesNotRecreateClearedHistory() = with(screen) {
+        val model = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+        val app = model.getApplication<android.app.Application>()
+        val point = Point(18.92,72.83)
+        runOnIdle {
+            model.library.history(null)
+            model.library.history(Entry(point.label(), listOf(point)))
+            model.library.fillMissingName(point,"Waterfront")
+            val saved = Library(app)
+            org.junit.Assert.assertEquals("Waterfront", saved.recent.single().name)
+            org.junit.Assert.assertEquals(point, saved.recentPins.single().points.single())
+            saved.history(null)
+            saved.fillMissingName(point, "Late result")
+            org.junit.Assert.assertFalse(Library(app).hasHistory)
+            model.library.history(null)
+        }
+    }
+
+    @Test fun cityStylesCanBeSelectedFromTheMap() = with(screen) {
+        val plan = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+        onNodeWithContentDescription("Map styles").performSemanticsAction(OnClick)
+        onNodeWithText("Google style").performSemanticsAction(OnClick)
+        onNodeWithText("Google style").assertIsSelected()
+        onNodeWithText("Apple style").performSemanticsAction(OnClick)
+        onNodeWithText("Apple style").assertIsSelected()
+        onNodeWithText("Done").performSemanticsAction(OnClick)
+        runOnIdle {
+            org.junit.Assert.assertEquals(9, Options(plan.getApplication<android.app.Application>()).baseMap)
+        }
+    }
 }

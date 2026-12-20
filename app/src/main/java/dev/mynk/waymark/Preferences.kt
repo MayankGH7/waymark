@@ -116,7 +116,7 @@ fun Preferences(m: Planner) {
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", "Waymark 2.1   /   Changes save automatically")
+        Heading("Settings", "Waymark 2.2   /   Changes save automatically")
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.primaryContainer)
             .clickable { m.dialog = "setup" }.padding(16.dp),
@@ -176,15 +176,15 @@ fun Preferences(m: Planner) {
             Toggle("Online maps and place search", o.online) { o.online = it }
             Text("Online maps use OpenFreeMap. Live searches send text to Photon and may use the device geocoder. Near map includes a rounded map centre. Coordinates and saved places work offline.",
                 style = MaterialTheme.typography.bodySmall)
-            Toggle("Keep recent sessions", o.history) { o.history = it }
-            TextButton(onClick = { clear = true }, enabled = m.library.recent.isNotEmpty()) { Text("Clear history") }
+            Toggle("Keep recent searches and sessions", o.history) { o.history = it }
+            TextButton(onClick = { clear = true }, enabled = m.library.hasHistory) { Text("Clear history") }
             TextButton(onClick = {
                 runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                     android.net.Uri.parse("https://gitlab.com/MayankGL7/waymark"))) }
             }) { Text("Source code · MIT license") }
         }
     }
-    if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text("Clear recent sessions?") },
+    if (clear) AlertDialog(onDismissRequest = { clear = false }, title = { Text("Clear searches and sessions?") },
         text = { Text("Your saved places and routes will stay on this device.") },
         confirmButton = { TextButton(onClick = { m.library.history(null); clear = false }) { Text("Clear") } },
         dismissButton = { TextButton(onClick = { clear = false }) { Text("Cancel") } })

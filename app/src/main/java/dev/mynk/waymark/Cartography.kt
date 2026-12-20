@@ -10,6 +10,10 @@ internal data class PrintColors(val land: String, val residential: String, val w
     val motorway: String, val text: String, val tower: String)
 
 internal val BaseMap.colors: PrintColors? get() = when (this) {
+    BaseMap.GOOGLE -> PrintColors("#F5F6F8","#EFF2F4","#87D6FA","#B4EAC2","#D8DFE7",
+        "#FFFFFF","#C4D4ED","#91ACD3","#334559","#BDD0E1")
+    BaseMap.APPLE -> PrintColors("#FBF8F3","#F4F0E9","#78CBF6","#ADE496","#E5DFD6",
+        "#FFFFFF","#FFE399","#FFBC4F","#393643","#D5C7BD")
     BaseMap.OBSIDIAN -> PrintColors("#0c1419","#111d22","#103b4d","#183d32","#203039",
         "#364952","#5a737b","#b9a27f","#d7ecec","#425c66")
     BaseMap.MIDNIGHT -> PrintColors("#0a1229","#101c36","#114984","#104547","#202e50",
@@ -28,7 +32,7 @@ internal fun Style.cartography(base: BaseMap) {
         when (layer) {
             is BackgroundLayer -> layer.setProperties(backgroundColor(land))
             is FillLayer -> {
-                val fill = when {
+                val fill = if (base.city) base.cityFill(id, colors) else when {
                     id.startsWith("water") -> water
                     id.startsWith("building") -> building
                     id.contains("park") || id.contains("wood") || id.contains("grass") -> green
@@ -37,9 +41,10 @@ internal fun Style.cartography(base: BaseMap) {
                     else -> null
                 }
                 if (fill != null) layer.setProperties(fillColor(fill))
+                if (base.city && id == "park") layer.setProperties(fillOpacity(.72f))
             }
             is LineLayer -> {
-                val line = when {
+                val line = if (base.city) base.cityLine(id, colors) else when {
                     id.startsWith("water") -> water
                     id.endsWith("casing") -> if (base.dark) land else building
                     id.contains("motorway") || id.contains("trunk") -> motorway
@@ -56,6 +61,7 @@ internal fun Style.cartography(base: BaseMap) {
         }
     }
     if (getSource("openmaptiles") == null) return
+    if (base.city) cityLabels(base)
     val volume = FillExtrusionLayer("wm-buildings", "openmaptiles").withSourceLayer("building")
         .withProperties(fillExtrusionColor(colors?.tower ?: if (base.dark) "#3a5164" else "#c4c5c6"),
             fillExtrusionOpacity(.88f),
@@ -75,7 +81,8 @@ internal fun Style.showDetail(detail: Detail) {
         val id = layer.id
         val show = when {
             id == "wm-buildings" -> detail.buildings && detail.raised
-            id.startsWith("building") -> detail.buildings
+            id == "wm-address" || id.startsWith("building") -> detail.buildings
+            id == "wm-park-name" -> detail.places
             id.startsWith("railway") || id == "poi_transit" || id == "airport" -> detail.transit
             id.startsWith("poi_") -> detail.places
             id.startsWith("highway") || id.startsWith("bridge") || id.startsWith("tunnel") ||

@@ -25,7 +25,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
 fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean,
-             padding: PaddingValues, editable: Boolean, drawing: Boolean, track: Track?, onSelect: (Point) -> Unit) {
+             padding: PaddingValues, editable: Boolean, drawing: Boolean, track: Track?, onSelect: (Point, String?) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val o = model.options
@@ -33,9 +33,9 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
     val base = BaseMap.resolve(o.baseMap, dark)
     val color = (if (base.dark) o.palette.glow else o.palette.paper).toArgb()
     val renderer = remember(context, owner, o.online, o.lowPower) { createMap(context, model, cursor) }
-    var inspected by remember(editable) { mutableStateOf<Pair<Point,String?>?>(null) }
-    inspected?.let { (point, title) ->
-        InspectPoint(point, title, model, { inspected = null }) { onSelect(point) }
+    var inspected by remember(editable) { mutableStateOf<MapHit?>(null) }
+    inspected?.let { hit ->
+        InspectPoint(hit, model, { inspected = null }) { onSelect(hit.point, it) }
     }
     var credits by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
@@ -68,8 +68,8 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
         val follow = o.follow
         val cinema = o.cinema
         SideEffect {
-            renderer.tap = onSelect
-            renderer.inspect = { p, name -> if (editable) inspected = p to name }
+            renderer.tap = { onSelect(it, null) }
+            renderer.inspect = { if (editable) inspected = it }
             renderer.editor.enabled = editable
             renderer.editor.drawing = drawing
             renderer.update(base, color, trace, cursor, playing, fix, track, paused, detail, perspective, follow, cinema)

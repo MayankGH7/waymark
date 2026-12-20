@@ -1,5 +1,15 @@
 # Waymark changelog
 
+## 2.2.0
+
+- Open **Map layers** to try **Google style** or **Apple style**. These Waymark designs draw on Google Maps and Apple Maps for visual inspiration. Both use OpenStreetMap data through OpenFreeMap and require no personal API keys.
+- Look for colour-coded icons for food, cafés, shops, health, transport, parks, cultural attractions and more. Zoom in for business names and building numbers where mapped. Tap a place label in Point mode to inspect it and select its mapped position.
+- **Saved and recent** now uses the selected place name as the heading and shows coordinates once, underneath. Choosing a search result adds it to recent pins even if you never start a simulation.
+- Older coordinate-only pins use matching saved names where available. For remaining dropped pins, tap **Find names** in Search to request nearby names from Photon. The app asks before sending coordinates. These suggestions can differ from the original place.
+- **Settings → Privacy & storage → Clear history** clears both search selections and recent sessions. Saved places and routes are kept.
+
+Install directly over the previous signed Waymark release. Existing style choices and map downloads are preserved.
+
 ## 2.1.0
 
 - Open **Map layers** to choose Obsidian, Midnight, Paper or Mono alongside the original three styles. Auto pairs Obsidian with dark mode and Paper with light mode. Toggle buildings, roads, transit and place icons.

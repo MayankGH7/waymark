@@ -30,7 +30,7 @@ internal fun MapChoices(o: Options) {
     val tick = feedback()
     val names = listOf("Auto") + BaseMap.entries.map { it.title }
     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-        listOf(listOf(0, 4), listOf(5, 6), listOf(7, 1), listOf(2, 3)).forEach { pair ->
+        listOf(listOf(8, 9), listOf(0, 4), listOf(5, 6), listOf(7, 1), listOf(2, 3)).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (i in pair) {
                     val base = BaseMap.resolve(i, dark)
@@ -59,7 +59,15 @@ internal fun MapChoices(o: Options) {
                                     drawLine(color(palette.lane), Offset(x,-h*2), Offset(x,h*3), 1.6.dp.toPx())
                                 }
                                 drawLine(color(palette.avenue), Offset(-w,h), Offset(2*w,0f), 4.dp.toPx())
-                                drawLine(color(palette.motorway), Offset(0f,-h), Offset(.5f*w,h*2), 2.5.dp.toPx())
+                                drawLine(color(palette.motorway), Offset(0f,-h), Offset(.5f*w,h*2), 3.dp.toPx())
+                                if (base.city) {
+                                    listOf(0.26f to "#F57B1B", 0.55f to "#266FDC", 0.79f to "#9B4FD3")
+                                        .forEach { (at, tint) ->
+                                            val location = Offset(w * at, h * at)
+                                            drawCircle(Color.White, 4.dp.toPx(), location)
+                                            drawCircle(color(tint), 3.dp.toPx(), location)
+                                        }
+                                }
                             }
                         }
                         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
@@ -71,6 +79,8 @@ internal fun MapChoices(o: Options) {
                 }
             }
         }
+        Text("Inspired by Google Maps and Apple Maps. Both styles use OpenStreetMap data.",
+            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 
@@ -100,7 +110,7 @@ internal fun MapSheet(m: Planner, close: () -> Unit) {
                 Toggle("Roads", o.roads) { o.roads = it }
                 Toggle("Rail & transit", o.transit) { o.transit = it }
                 Toggle("Points of interest", o.landmarks) { o.landmarks = it }
-                Text("Layer coverage varies by style. Streets and Paper include place icons. Zoom in for buildings.",
+                Text("Zoom in for local businesses, park names and house numbers. Details depend on map coverage.",
                     style = MaterialTheme.typography.bodySmall)
                 Caption("Playback camera")
                 CameraModes(o)
@@ -112,13 +122,15 @@ internal fun MapSheet(m: Planner, close: () -> Unit) {
 
 @Suppress("DEPRECATION")
 @Composable
-internal fun InspectPoint(point: Point, title: String?, m: Planner, close: () -> Unit, select: () -> Unit) {
+internal fun InspectPoint(hit: MapHit, m: Planner, close: () -> Unit, select: (String?) -> Unit) {
     val ctx = LocalContext.current
+    val (point, title, category) = hit
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = close, title = { Text(title ?: "Map location") }, text = {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (category != null) Caption(category)
             Text(point.label(), fontFamily = Digits)
             Text(distanceLabel(point.distance(m.selected), m.options.miles) + " from selected pin")
             if (m.options.online && Geocoder.isPresent()) {
@@ -138,6 +150,6 @@ internal fun InspectPoint(point: Point, title: String?, m: Planner, close: () ->
                 }
             }
         }
-    }, confirmButton = { TextButton(onClick = { select(); close() }) { Text("Use pin") } },
+    }, confirmButton = { TextButton(onClick = { select(title ?: address?.takeUnless { it == "No address available" }); close() }) { Text("Use pin") } },
         dismissButton = { TextButton(onClick = close) { Text("Close") } })
 }
