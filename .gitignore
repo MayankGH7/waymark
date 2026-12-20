@@ -10,3 +10,8 @@ local.properties
 *.aab
 *.log
 .DS_Store
+dist/
+*.pem
+*.pk8
+*.p12
+__pycache__/

@@ -1,14 +1,11 @@
 package dev.mynk.waymark
 
-import android.location.Geocoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -17,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -116,58 +112,4 @@ fun SaveEntry(m: Planner, entry: Entry) {
         }) { Text("Save") } }, dismissButton = {
             TextButton(onClick = { m.dialog = "" }) { Text("Cancel") }
         })
-}
-
-@Suppress("DEPRECATION")
-@Composable
-fun Search(m: Planner) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var query by rememberSaveable { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<Entry>>(emptyList()) }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    fun choose(point: Point) { m.jump(point); m.dialog = "" }
-    fun find() {
-        if (busy || query.isBlank()) return
-        Point.parse(query)?.let { choose(it); return }
-        if (!m.options.online || query.all { it in "0123456789. ,+-" }) {
-            error = "Enter latitude (−90 to 90) and longitude (−180 to 180)."
-            return
-        }
-        busy = true
-        scope.launch {
-            results = withContext(Dispatchers.IO) {
-                runCatching {
-                    Geocoder(context).getFromLocationName(query.trim(), 6).orEmpty().mapNotNull {
-                        if (!it.hasLatitude() || !it.hasLongitude()) return@mapNotNull null
-                        val p = Point(it.latitude, it.longitude)
-                        Entry((it.getAddressLine(0) ?: p.label()).take(80), listOf(p))
-                    }
-                }.getOrDefault(emptyList())
-            }
-            busy = false
-            error = if (results.isEmpty()) "No result. Check your connection or enter coordinates." else ""
-        }
-    }
-    AlertDialog(onDismissRequest = { m.dialog = "" }, title = { Text("Find a location") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(query, { query = it.take(180); error = ""; results = emptyList() },
-                    enabled = !busy, singleLine = true,
-                    label = { Text(if (m.options.online) "Place or coordinates" else "Coordinates") },
-                    placeholder = { Text("28.6129, 77.2295") },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { find() }))
-                if (busy) LinearProgressIndicator()
-                if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-                results.forEach { item ->
-                    Text(item.name, Modifier.fillMaxWidth().clickable { choose(item.points.first()) }.padding(vertical = 10.dp))
-                    HorizontalDivider()
-                }
-                if (m.options.online) Text("Place names use your device’s geocoder. Coordinates are parsed locally.",
-                    style = MaterialTheme.typography.bodySmall)
-            }
-        }, confirmButton = { TextButton(onClick = { find() }, enabled = !busy && query.isNotBlank()) { Text("Find") } },
-        dismissButton = { TextButton(onClick = { m.dialog = "" }) { Text("Cancel") } })
 }

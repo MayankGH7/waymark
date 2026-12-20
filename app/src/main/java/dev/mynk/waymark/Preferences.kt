@@ -47,7 +47,7 @@ fun Preferences(m: Planner) {
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", "Waymark 1.2  ·  Changes save automatically")
+        Heading("Settings", "Waymark 1.3  ·  Changes save automatically")
         FilledTonalButton(onClick = { m.dialog = "setup" }, modifier = Modifier.fillMaxWidth()) { Text("Mock location setup") }
         Group("Appearance") {
             Choices(listOf("System", "Light", "Dark"), o.theme) { o.theme = it }
@@ -84,7 +84,7 @@ fun Preferences(m: Planner) {
         }
         Group("Privacy & storage") {
             Toggle("Online maps and place search", o.online) { o.online = it }
-            Text("OpenFreeMap receives requests for the areas you view. Disable online access to use cached tiles and coordinates only.",
+            Text("Online maps use OpenFreeMap. Live searches send text to Photon and may use the device geocoder. Near map includes a rounded map centre. Coordinates and saved places work offline.",
                 style = MaterialTheme.typography.bodySmall)
             Toggle("Keep recent sessions", o.history) { o.history = it }
             TextButton(onClick = { clear = true }, enabled = m.library.recent.isNotEmpty()) { Text("Clear history") }

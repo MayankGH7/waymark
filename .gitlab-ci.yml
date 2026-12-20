@@ -1,8 +1,53 @@
-# One-time provisioning. Re-running checks the existing public fingerprint.
-provision:
-  image: python:3.12-bookworm
-  resource_group: waymark-release
+workflow:
+  rules:
+    # The release API creates a tag. Never start another release from it.
+    - if: '$CI_COMMIT_TAG'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH'
+
+image: ghcr.io/cirruslabs/android-sdk:35
+
+variables:
+  GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2"
+
+cache:
+  key: waymark-android-35
+  paths:
+    - .gradle/wrapper/
+    - .gradle/caches/modules-2/
+
+verify:
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+      when: never
+    - when: on_success
   script:
-    - python3 ci/provision.py
+    - sh gradlew testDebugUnitTest assembleRelease
+  artifacts:
+    when: always
+    reports:
+      junit: app/build/test-results/testDebugUnitTest/TEST-*.xml
+
+release:
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  resource_group: waymark-release
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - sh gradlew testDebugUnitTest assembleRelease
+    - |
+      if ! command -v python3 >/dev/null || ! command -v openssl >/dev/null; then
+        apt-get update -qq
+        apt-get install -y --no-install-recommends python3 openssl
+      fi
+    - python3 ci/release.py
+  artifacts:
+    name: "Waymark-release-$CI_PIPELINE_IID"
+    expire_in: 14 days
+    paths:
+      - dist/*.apk
+    reports:
+      junit: app/build/test-results/testDebugUnitTest/TEST-*.xml

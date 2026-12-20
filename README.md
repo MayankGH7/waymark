@@ -12,6 +12,10 @@ An Android mock-location app written in Kotlin with Jetpack Compose and Material
 
 Mock locations affect other apps on the device. Use a test device and stop playback before navigating. Android flags simulated fixes as mock. Apps that filter mock fixes or use another provider may ignore them.
 
+## Live search in 1.3
+
+Tap the search bar and type two or more characters for online suggestions. Select a row to move the pin. Saved places and recent pins work offline, as do decimal coordinate pairs. Distances are measured from the map centre. **Near map** uses an approximate map centre to prioritise nearby places. **Worldwide** omits that hint. A short delay, automatic cancellation and a per-dialog cache reduce network requests.
+
 ## Location updates in 1.2
 
 - **My location** shows a separate blue dot before playback. Grant location access while using the app. Tap the accuracy label to centre the dot again or close it to return to the mock pin. This view rejects stale and mock readings. It stops listening when you leave the map, background Waymark or start playback.
@@ -50,9 +54,9 @@ Use the bookmark icon to save a selection. Under **Saved**, tap a place or route
 
 Saved data lives in private app storage. No advertising, sign-in or analytics SDKs. Playback uses a foreground location service, a partial wake lock and Android's mock location app setting. No background location permission or boot receiver. The service starts only on request. The OS or device power management can still interrupt it.
 
-[MapLibre Native](https://maplibre.org/) renders vector styles, tiles, fonts and sprites from [OpenFreeMap](https://openfreemap.org/). Map credits include [© OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Requests disclose visible map areas to the provider. Place names use Android Geocoder. After confirmation, road routing sends the waypoints to [OSRM](https://project-osrm.org/) using its public demo server. These online services are best effort. Turn off **Online maps and place search** to use only cached tiles, coordinate input and locally calculated routes. The old raster cache cannot supply vector data. If the style is unavailable, the map shows a plain background with your pin and route. Some areas can lack tiles even with a cached style.
+[MapLibre Native](https://maplibre.org/) renders vector styles, tiles, fonts and sprites from [OpenFreeMap](https://openfreemap.org/). Map credits include [© OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Requests disclose visible map areas to the provider. Queries go to [Photon](https://github.com/komoot/photon) using OpenStreetMap data. Near map includes map coordinates rounded to two decimal places. Empty or failed searches may use Android Geocoder. Valid coordinate pairs are parsed locally. After confirmation, road routing sends the waypoints to [OSRM](https://project-osrm.org/) using its public demo server. These online services are best effort. Turn off **Online maps and place search** to use only cached tiles, coordinate input and locally calculated routes. The old raster cache cannot supply vector data. If the style is unavailable, the map shows a plain background with your pin and route. Some areas can lack tiles even with a cached style.
 
-Before a large deployment, arrange a suitable tile host and routing service. See [OpenFreeMap hosting](https://openfreemap.org/) and the [OSRM usage policy](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy).
+This private build uses the Photon demo for occasional searches. For sustained use or wider distribution, deploy a dedicated Photon instance and change the endpoint in Places.kt. Arrange suitable map and routing services before large deployments. See [OpenFreeMap hosting](https://openfreemap.org/) and the [OSRM usage policy](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy).
 
 ## Build and test
 
@@ -64,11 +68,21 @@ Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME or 
 
 The standard build includes the Google Play services location client under its own terms. To build without the Google dependency, run `./gradlew -PnoPlayServices testDebugUnitTest assembleDebug`. This version uses only Android location providers.
 
-The debug APK is in `app/build/outputs/apk/debug/`. Tests cover route geometry, map data, input validation, backup handling and Compose navigation under Robolectric. Android GPU rendering requires separate device checks. GitLab CI retains debug APKs and test reports for 14 days. Debug keys vary between machines. For stable upgrades use a dedicated release key kept outside the repository.
+The debug APK is in `app/build/outputs/apk/debug/`. Tests cover route geometry, map data, input validation, backup handling and Compose navigation under Robolectric. Android GPU rendering requires separate device checks. Debug keys vary between machines. For updates install the APK from the [Releases page](https://gitlab.com/MayankGL7/waymark/-/releases).
 
 To install alongside a build signed by another key, run `./gradlew -PsideBySide assembleDebug`. This creates **Waymark Preview** with separate app storage. This build is debug-signed with debugging disabled. Use Saved to export and import places and routes, then select the preview in Developer options.
 
+## Signed releases
+
+Every successful pipeline on protected main runs tests, builds the optimised release, retrieves the signing identity from GitLab **Settings → CI/CD → Secure Files** and signs with Android Build Tools. The runner verifies the certificate, package, version, signature and alignment. An APK downloaded from the Generic Package Registry must match the local SHA-256 before the job publishes the release. Its asset stays in the registry after the temporary job artifact expires.
+
+Use `VERSION` and the matching section in [CHANGELOG.md](CHANGELOG.md) for release notes. The first pipeline uses the tag `vX.Y.Z`. Subsequent pipelines for that version use `vX.Y.Z-bN`, include intervening commits and increment the Android version code using the project pipeline number. Tags do not retrigger publishing. Branch and merge request checks omit signing and publishing.
+
+The original signing identity is in `waymark-release.pem` in Secure Files. Its public certificate fingerprint is pinned in `ci/release.py`. Keep an encrypted backup outside GitLab. Restrict project access to trusted developers because Secure Files can be read by project developers. Never add a private key to Git or publish it as a job artifact. A missing or changed key stops the release.
+
 ### Device checks
+
+- Type a landmark name quickly, edit the last few letters, switch between Near map and Worldwide, and select a result. Disable online access and try saved names and decimal coordinates.
 
 - Tap My location while idle, confirm the blue dot and close it. The mock selection should stay unchanged. Online map requests can reveal the area being viewed, including when centring your real position.
 - Test both a route and a circle with the one-second interval. When Google location live appears, open Maps and watch the blue dot without relaunching. Stop via the notification and verify normal device updates resume.

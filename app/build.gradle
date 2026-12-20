@@ -3,6 +3,8 @@ plugins {
     id 'org.jetbrains.kotlin.android'
     id 'org.jetbrains.kotlin.plugin.compose'
 }
+def releaseVersion = rootProject.file("VERSION").text.trim()
+def pipelineNumber = providers.environmentVariable("CI_PIPELINE_IID").orNull
 android {
     sourceSets.main.java.srcDir(project.hasProperty("noPlayServices") ? "src/platform/java" : "src/google/java")
     namespace 'dev.mynk.waymark'
@@ -11,16 +13,24 @@ android {
         applicationId 'dev.mynk.waymark'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '1.2.0'
+        versionCode pipelineNumber ? 10000 + pipelineNumber.toInteger() : 4
+        versionName releaseVersion
         if (project.hasProperty('sideBySide')) applicationIdSuffix '.preview'
         resValue 'string', 'app_name', project.hasProperty('sideBySide') ? 'Waymark Preview' : 'Waymark'
     }
     // Keep preview installs small and avoid debugger overhead while testing gestures.
     if (project.hasProperty("sideBySide")) {
         buildTypes.debug.debuggable = false
-        packaging.jniLibs.useLegacyPackaging = true
     }
+    buildTypes {
+        release {
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+    packaging.jniLibs.useLegacyPackaging = true
     buildFeatures { compose true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
