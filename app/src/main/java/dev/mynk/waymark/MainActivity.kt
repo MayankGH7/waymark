@@ -155,6 +155,8 @@ private fun Waymark(m: Planner) {
             val previewSpeed = maxOf(track.length / 20, o.speed / 3.6)
             while (travelled < track.length) {
                 delay(50)
+                // Stop can clear the preview before recomposition cancels this effect.
+                if (m.preview == null) return@LaunchedEffect
                 if (!m.previewPaused) {
                     travelled += previewSpeed * 0.05
                     m.preview = track.at(travelled, false)

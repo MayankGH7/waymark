@@ -1,6 +1,9 @@
 package dev.mynk.waymark
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions.OnClick
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import org.junit.Rule
 import org.junit.Test
@@ -55,13 +58,16 @@ class NavigationTest {
         val click = androidx.compose.ui.semantics.SemanticsActions.OnClick
         onNodeWithText("Settings").performSemanticsAction(click)
         onNodeWithText("Aurora").performSemanticsAction(click)
+        onNodeWithText("Aurora").assertIsSelected()
         onNodeWithText("AMOLED black in dark mode").performSemanticsAction(click)
         onNodeWithText("Reduced").performSemanticsAction(click)
         onNodeWithText("Pulse the map marker").performSemanticsAction(click)
         onNodeWithContentDescription("Glass blur").performSemanticsAction(
             androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(0f) }
         runOnIdle {
-            val saved = Options(activity)
+            val plan = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+            // Robolectric can recreate the Activity application independently of the ViewModel factory.
+            val saved = Options(plan.getApplication<android.app.Application>())
             org.junit.Assert.assertEquals(Palette.AURORA, saved.palette)
             org.junit.Assert.assertTrue(saved.oled)
             org.junit.Assert.assertEquals(0, saved.duration)
@@ -83,5 +89,28 @@ class NavigationTest {
             org.junit.Assert.assertEquals(1, plan.mode)
             org.junit.Assert.assertEquals(1, plan.stops.size)
         }
+    }
+
+    @Test fun swipePanelBothWays() = with(screen) {
+        val handle = onNode(SemanticsMatcher("Panel handle") {
+            it.config.getOrNull(OnClick)?.label == "Collapse panel"
+        })
+        handle.performTouchInput { swipe(center, center + Offset(0f, 320f), 320) }
+        onNodeWithText("Controls").assertIsDisplayed().performTouchInput {
+            swipe(center, center - Offset(0f, 320f), 320)
+        }
+        onNodeWithText("Start simulation").assertIsDisplayed()
+        Unit
+    }
+
+    @Test fun stopPreviewWithCollapsedPanel() = with(screen) {
+        val plan = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+        runOnIdle { plan.mode = 2 }
+        onNodeWithText("Preview").performSemanticsAction(OnClick)
+        onNodeWithContentDescription("Expand map").performSemanticsAction(OnClick)
+        onNodeWithText("Stop").assertIsDisplayed().performSemanticsAction(OnClick)
+        mainClock.advanceTimeBy(200)
+        onNodeWithText("Controls").assertIsDisplayed()
+        runOnIdle { org.junit.Assert.assertNull(plan.preview) }
     }
 }

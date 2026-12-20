@@ -6,6 +6,7 @@
 - Choose Obsidian, Glacier, Nebula, Solar or Aurora in Settings. Pick a light, dark or system appearance and optionally use pure black backgrounds in dark mode.
 - Adjust glass opacity, blur intensity on supported Android 12+ devices, animation speed, haptics and the marker pulse. Set blur to zero for a lighter rendering load.
 - New playback controls keep progress, coordinates and speed together. Stop is still available with the panel collapsed.
+- Stopping a route or circle preview now discards any pending position update, including when the panel is collapsed.
 - Saved, search and settings share a new visual style with custom controls, Space Grotesk headings and JetBrains Mono readouts.
 
 ### Updating
