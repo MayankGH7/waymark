@@ -1,6 +1,7 @@
 package dev.mynk.waymark
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.semantics.SemanticsActions.OnClick
 import androidx.lifecycle.ViewModelProvider
@@ -28,6 +29,60 @@ class InterfaceTest {
         val app = ViewModelProvider(screen.activity)[Planner::class.java].getApplication<android.app.Application>()
         for (name in listOf("options", "library")) {
             app.getSharedPreferences(name, android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        }
+    }
+
+    @Test fun waymarkRouteShortcut() = verifyShortcut(false, "Route")
+
+    @Test fun appleRouteShortcut() = verifyShortcut(true, "Route")
+
+    @Test fun appleCircleShortcut() = verifyShortcut(true, "Circle")
+
+    private fun verifyShortcut(apple: Boolean, mode: String) = with(screen) {
+        val plan = ViewModelProvider(activity)[Planner::class.java]
+        runOnIdle { plan.options.appleUI = apple }
+        onNodeWithText(mode).performSemanticsAction(OnClick)
+        onNodeWithText(plan.options.speedText, substring = true).performSemanticsAction(OnClick)
+        val heading = onNodeWithText("PLAYBACK").assertIsDisplayed()
+        assertTrue(heading.getUnclippedBoundsInRoot().top in 0.dp..64.dp)
+        onNodeWithText("Speed").assertIsDisplayed()
+        onNodeWithText("Loop route").assertIsDisplayed()
+        onNodeWithText("Update interval").assertIsDisplayed()
+        onNodeWithText("Drive").performSemanticsAction(OnClick)
+        runOnIdle {
+            assertEquals(50, plan.options.speed)
+            assertNull(plan.settingsTarget)
+        }
+        onNodeWithText("INTERFACE").performScrollTo().assertIsDisplayed()
+        onNodeWithText("Map").performSemanticsAction(OnClick)
+        onNodeWithText(plan.options.speedText, substring = true).performSemanticsAction(OnClick)
+        onNodeWithText("Speed").assertIsDisplayed()
+        onNodeWithText("Map").performSemanticsAction(OnClick)
+        onNodeWithText("Point").performSemanticsAction(OnClick)
+        onNodeWithText("Alt ", substring = true).performSemanticsAction(OnClick)
+        onNodeWithText("LOCATION SIGNAL").assertIsDisplayed()
+        onNodeWithText("Accuracy").assertIsDisplayed()
+        onNodeWithText("Map").performSemanticsAction(OnClick)
+        onNodeWithText("Settings").performSemanticsAction(OnClick)
+        onNodeWithText("INTERFACE").assertIsDisplayed()
+        Unit
+    }
+
+    @Test fun liveSpeedOpensPlaybackWithoutChangingTheRunningSession() = with(screen) {
+        val session = Session(Entry("Test route", listOf(Point(12.0,77.0), Point(12.1,77.1))), Options(activity))
+        val speed = session.options.speed
+        try {
+            runOnIdle { Playback.session = session }
+            onNodeWithText(session.options.speedText).performClick()
+            onNodeWithText("Playback changes apply to the next session.").assertIsDisplayed()
+            onNodeWithText("Speed").assertIsDisplayed()
+            onNodeWithText("Walk").performSemanticsAction(OnClick)
+            runOnIdle {
+                assertSame(session, Playback.session)
+                assertEquals(speed, session.options.speed)
+            }
+        } finally {
+            runOnIdle { Playback.session = null }
         }
     }
 

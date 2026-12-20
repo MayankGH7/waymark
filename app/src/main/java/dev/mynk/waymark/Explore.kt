@@ -248,6 +248,9 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                                     verticalAlignment = Alignment.CenterVertically) {
                                     val speed = (session?.options ?: o).speedText
                                     Text(if (paused) "Paused" else if (previewing) "Preview · 20 s max" else speed,
+                                        modifier = if (paused || previewing) Modifier else Modifier.clickable(
+                                            onClickLabel = "Open playback settings"
+                                        ) { m.openSettings(SettingsSection.PLAYBACK) },
                                         fontFamily = numberFont, fontWeight = FontWeight.SemiBold, color = c.primary)
                                     Text("${(percent * 100).roundToInt()}%", fontFamily = numberFont, fontSize = 13.sp)
                                 }
@@ -255,8 +258,10 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                                     trackColor = c.onSurface.copy(.12f))
                             }
                             if (!playing) {
-                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { m.tab = 2 }
-                                    .padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                    .clickable(onClickLabel = if (route) "Open playback settings" else "Open location signal settings") {
+                                        m.openSettings(if (route) SettingsSection.PLAYBACK else SettingsSection.SIGNAL)
+                                    }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                     WayIcon(Icons.Rounded.Tune, null, Modifier.size(16.dp), tint = c.primary)
                                     Spacer(Modifier.width(7.dp))
                                     Text(if (route) "${o.speedText}    ·    ${if (o.loop) "Loop" else "Once"}    ·    ${o.tickMs} ms"

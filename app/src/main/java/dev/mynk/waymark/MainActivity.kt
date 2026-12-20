@@ -29,10 +29,24 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.delay
 
+internal enum class SettingsSection { PLAYBACK, SIGNAL }
+
 class Planner(app: Application) : AndroidViewModel(app) {
     val options = Options(app)
     val library = Library(app)
-    var tab by mutableIntStateOf(0)
+    private var currentTab by mutableIntStateOf(0)
+    var tab: Int
+        get() = currentTab
+        set(value) {
+            currentTab = value
+            if (value != 2) settingsTarget = null
+        }
+    internal var settingsTarget by mutableStateOf<SettingsSection?>(null)
+    internal fun openSettings(section: SettingsSection) {
+        settingsTarget = section
+        tab = 2
+    }
+
     var mode by mutableIntStateOf(0)
     private var pin by mutableStateOf(LastMock(app).read()
         ?: library.recent.firstOrNull()?.points?.firstOrNull() ?: Point(28.6129, 77.2295))

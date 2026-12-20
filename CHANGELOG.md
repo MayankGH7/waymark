@@ -1,5 +1,11 @@
 # Waymark changelog
 
+## 2.3.1
+
+- Tap the speed summary in Route or Circle to open Settings directly at Playback. Speed, movement presets, looping and update interval are grouped there. Tapping the live route speed opens the same controls. Changes during playback apply to the next session.
+- Tap the accuracy summary in Point mode to go straight to Location signal.
+- Both Waymark and Apple interfaces support the shortcuts. After the jump you can scroll freely. Opening Settings from the navigation bar still starts at the top.
+
 ## 2.3.0
 
 - **Waymark** remains the default interface. New installations start with the **Apple style** map, **Nebula** accent, **60%** panel opacity and **16 dp** glass blur. Updates keep explicitly saved preferences.

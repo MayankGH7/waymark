@@ -13,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -21,8 +23,8 @@ import androidx.compose.ui.unit.*
 import kotlin.math.roundToInt
 
 @Composable
-private fun Group(name: String, body: @Composable ColumnScope.() -> Unit) {
-    Caption(name, Modifier.padding(start = 6.dp, top = 11.dp))
+private fun Group(name: String, heading: Modifier = Modifier, body: @Composable ColumnScope.() -> Unit) {
+    Caption(name, heading.padding(start = 6.dp, top = 11.dp))
     val c = MaterialTheme.colorScheme
     val phone = LocalOptions.current.appleUI
     Surface(shape = RoundedCornerShape(if (phone) 16.dp else 24.dp), color = c.surface.copy(.94f),
@@ -123,9 +125,23 @@ fun Preferences(m: Planner) {
     val o = m.options
     val ctx = LocalContext.current
     var clear by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+    val scroll = rememberScrollState()
+    val target = m.settingsTarget
+    // Measure the requested heading inside the scroll content. Its position depends
+    // on font scale, interface, and which controls are available on this device.
+    var headingY by remember(target) { mutableStateOf<Int?>(null) }
+    fun anchor(section: SettingsSection) = if (target != section) Modifier else
+        Modifier.onGloballyPositioned { headingY = it.positionInParent().y.roundToInt() }
+    LaunchedEffect(target, headingY) {
+        val offset = headingY ?: return@LaunchedEffect
+        if (target != null && m.settingsTarget == target) {
+            scroll.scrollTo(offset)
+            m.settingsTarget = null
+        }
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", if (o.appleUI) "" else "Waymark 2.3   /   Changes save automatically")
+        Heading("Settings", if (o.appleUI) "" else "Waymark 2.3.1   /   Changes save automatically")
         Group("Interface") {
             Choices(listOf("Waymark", "Apple"), if (o.appleUI) 1 else 0,
                 listOf(Icons.Rounded.Explore, Icons.Rounded.Layers)) { o.appleUI = it == 1 }
@@ -159,7 +175,7 @@ fun Preferences(m: Planner) {
             Toggle("Haptic feedback", o.haptics) { o.haptics = it }
             Toggle("Keep screen awake", o.keepAwake) { o.keepAwake = it }
         }
-        Group("Playback") {
+        Group("Playback", anchor(SettingsSection.PLAYBACK)) {
             if (Playback.session != null) Text("Playback changes apply to the next session.")
             Range("Speed", o.speed, 1..180, o.speedText) { o.speed = it }
             Choices(listOf("Walk", "Cycle", "Drive"), listOf(5, 18, 50).indexOf(o.speed)) {
@@ -170,7 +186,7 @@ fun Preferences(m: Planner) {
             Choices(listOf("0.5 s", "1 s", "2 s", "5 s"), o.interval) { o.interval = it }
             Range("Stop after", o.timeout, 0..5, if (o.timeout == 0) "Manual" else "${o.stopMinutes} min") { o.timeout = it }
         }
-        Group("Location signal") {
+        Group("Location signal", anchor(SettingsSection.SIGNAL)) {
             Range("Accuracy", o.accuracy, 1..100, "±${o.accuracy} m") { o.accuracy = it }
             Range("Altitude", o.altitude, -400..9000, "${o.altitude} m") { o.altitude = it }
             Range("Random offset", o.jitter, 0..100, if (o.jitter == 0) "Off" else "${o.jitter} m") { o.jitter = it }
