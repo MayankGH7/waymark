@@ -52,6 +52,14 @@ class Track(val points: List<Point>) {
     private val offsets = points.zipWithNext { a, b -> a.distance(b) }.runningFold(0.0, Double::plus)
     val length = offsets.last()
 
+    fun completed(fraction: Float): List<Point> {
+        if (fraction <= 0f || length < 0.01) return emptyList()
+        if (fraction >= 1f) return points
+        val d = length * fraction
+        val i = offsets.binarySearch(d).let { if (it < 0) -it - 2 else it }
+        return points.take(i + 1) + at(d, false).point
+    }
+
     // Locate the segment by cumulative distance, independent of vertex density.
     fun at(metres: Double, loop: Boolean): Fix {
         if (length < 0.01) return Fix(points.first())

@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -23,20 +24,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 @Composable
-fun MapChoices(options: Options) {
-    Choices(listOf("Auto") + BaseMap.entries.map { it.title }, options.baseMap) { options.baseMap = it }
-}
-
-@Composable
 fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean,
-             padding: PaddingValues, onSelect: (Point) -> Unit) {
+             padding: PaddingValues, editable: Boolean, drawing: Boolean, track: Track?, onSelect: (Point) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val o = model.options
     val dark = MaterialTheme.colorScheme.background.luminance() < .5f
     val base = BaseMap.resolve(o.baseMap, dark)
-    val color = (if (base == BaseMap.NIGHT) o.palette.glow else o.palette.paper).toArgb()
-    val renderer = remember(context, owner, o.online) { createMap(context, model, cursor) }
+    val color = (if (base.dark) o.palette.glow else o.palette.paper).toArgb()
+    val renderer = remember(context, owner, o.online, o.lowPower) { createMap(context, model, cursor) }
+    var inspected by remember(editable) { mutableStateOf<Pair<Point,String?>?>(null) }
+    inspected?.let { (point, title) ->
+        InspectPoint(point, title, model, { inspected = null }) { onSelect(point) }
+    }
     var credits by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         val density = androidx.compose.ui.platform.LocalDensity.current
@@ -61,9 +61,18 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
                 renderer.onDestroy(owner)
             }
         }
+        val fix = model.preview ?: Playback.fix
+        val paused = if (model.preview != null) model.previewPaused else Playback.paused
+        val detail = o.detail(renderer.tilted, playing)
+        val perspective = o.perspective
+        val follow = o.follow
+        val cinema = o.cinema
         SideEffect {
             renderer.tap = onSelect
-            renderer.update(base, color, trace, cursor, playing)
+            renderer.inspect = { p, name -> if (editable) inspected = p to name }
+            renderer.editor.enabled = editable
+            renderer.editor.drawing = drawing
+            renderer.update(base, color, trace, cursor, playing, fix, track, paused, detail, perspective, follow, cinema)
         }
         LaunchedEffect(renderer, start, top, end, bottom) {
             // Wait for a moving tray to settle before re-padding the camera.
@@ -81,7 +90,27 @@ fun MapPanel(model: Planner, trace: List<Point>, cursor: Point, playing: Boolean
                     }
                 }
             }
-            val compact = maxHeight < 238.dp
+            val compact = maxHeight < 255.dp
+            if (!renderer.failed && maxHeight > 135.dp) Glass(Modifier.align(Alignment.TopStart), radius = 26) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (renderer.tilted || kotlin.math.abs(renderer.north) > .5f) {
+                        IconButton(onClick = renderer::resetNorth) {
+                            Icon(Icons.Rounded.Navigation, "Reset north and tilt",
+                                Modifier.size(21.dp).rotate(-renderer.north), tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                    if (!playing) TextButton(onClick = {
+                        if (renderer.tilted || o.perspective) renderer.resetNorth() else o.perspective = true
+                    }) { Text(if (renderer.tilted || o.perspective) "2D" else "3D") }
+                    else if (!compact) TextButton(onClick = {
+                        when {
+                            !o.follow -> { o.follow = true; o.cinema = false }
+                            !o.cinema -> o.cinema = true
+                            else -> { o.follow = false; o.cinema = false }
+                        }
+                    }) { Text(if (!o.follow) "Free" else if (o.cinema) "Cinematic" else "Follow") }
+                }
+            }
             Column(Modifier.align(Alignment.CenterEnd).padding(bottom = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (trace.size > 1) Glass(radius = 26) {

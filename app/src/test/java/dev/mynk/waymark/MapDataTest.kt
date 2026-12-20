@@ -5,8 +5,8 @@ import org.junit.Test
 
 class MapDataTest {
     @Test fun autoFollowsThemeAndManualChoiceWins() {
-        assertEquals(BaseMap.STREETS, BaseMap.resolve(0, false))
-        assertEquals(BaseMap.NIGHT, BaseMap.resolve(0, true))
+        assertEquals(BaseMap.PAPER, BaseMap.resolve(0, false))
+        assertEquals(BaseMap.OBSIDIAN, BaseMap.resolve(0, true))
         assertEquals(BaseMap.MINIMAL, BaseMap.resolve(2, true))
         assertEquals(BaseMap.NIGHT, BaseMap.resolve(3, false))
     }

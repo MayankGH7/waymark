@@ -29,21 +29,23 @@ Tap the search bar and type two or more characters for online suggestions. Selec
 - **Settings → Location signal → Google fused location** is enabled by default in standard builds. Waymark sends the same timed sample to Android GPS, the optional network provider and Google Play services. **Google location live** confirms that Play services accepted a sample. Each receiving app controls its own refresh rate and filtering.
 - The [Google location API](https://developers.google.com/android/reference/com/google/android/gms/location/FusedLocationProviderClient) uses device-wide mock mode for fused clients during playback. Stop requests a return to normal operation. Android providers continue if Google Play services is unavailable or rejects a sample. Check the playback status if another app stops moving.
 
-## Vector maps
+## Vector maps in 2.1
 
-Use the layers icon beside the search field to switch between **Streets**, **Minimal** and **Night**. **Auto** follows the app theme. Tap the expand icon to hide the planning panel. Back restores the controls.
+Open **Map layers** beside Search. Auto pairs Obsidian with dark mode and Paper with light mode. Midnight, Mono, Streets, Minimal and Night are also available. The original three manual style choices retain their saved IDs. No map or routing credentials are needed for this private build.
 
-- Pinch or double-tap to zoom. Tap a location to select it. Use the centre button to return to the pin.
-- Tap **Fit route** to frame the whole route. Long tracks show just the end markers while retaining the full line.
-- Drag during playback to explore independently. Tap **Resume follow** to follow the pin again. The camera stays still while the pin moves near the centre.
+- Tap **3D** and zoom to street level (15+) for raised buildings where OpenMapTiles has footprints. Missing heights use an estimate. Two fingers rotate or tilt the map. The compass restores north and a flat view.
+- Show or hide buildings, roads, rail and transit, or place icons. Coverage varies by style. In Point mode tap place icons on Streets or Paper. Long-press to inspect a location, see the straight-line distance from the current pin or request an address.
+- Use **Fit route** to see the whole track. Free keeps the camera independent. Follow centres on the moving pin. Cinematic tilts and turns into the route. Panning during following pauses the camera until **Resume follow**. The selected mode and optional speed-based zoom are under Map layers.
+- Playback interpolates the on-screen marker between samples along the track, except with random offset or reduced motion. It never changes the published fix cadence. Lightweight map limits rendering to 30 fps, removes blur and raised buildings and disables pulsing and interpolation.
+- Under **Map layers → Offline areas**, save a 3 × 3 km square around the selected pin for zoom levels 8–16. Stay in the dialog until it says Ready. Closing pauses an unfinished area. Resume or remove it in the same menu. To reuse it offline select the saved style and centre the map on that area. New searches and road routing still need a connection. The download tool excludes latitudes beyond 80° and squares crossing the date line.
 
 ## Plan a session
 
 | Mode | How to use it |
 | --- | --- |
 | Point | Select a coordinate. The service holds it until Stop or the timer expires. |
-| Route | Select a position and press **Add point** for each waypoint. Undo, reverse or clear the draft. Use the fork icon and confirm to follow driving roads for 2–25 stops. |
-| Circle | Choose the centre and adjust the radius from 25 m to 5 km. Enable Loop to repeat. |
+| Route | Select a position and press **Add point** for each waypoint. Drag waypoints to move them. Above 25 vertices only endpoints are shown and draggable. Draw replaces the draft with one stroke. Tap Done to return to panning. Undo restores the previous edit. Use the fork icon to follow driving, walking or cycling routes. Dense paths are sampled to 25 waypoints, retaining the endpoints. Two-stop requests ask for alternatives. Routing mode and simulation speed are independent. |
+| Circle | Drag the centre to move the circle and its edge to change the radius from 25 m to 5 km. Enable Loop to repeat. |
 
 **Preview** plays the route in the app in up to 20 seconds without starting a test provider. **Start route** uses the selected speed. A loop returns to the first point when the route ends. Add the starting point again at the end for a continuous closed path. Pause holds the current position. The stop timer includes paused time.
 
@@ -60,7 +62,7 @@ Use the bookmark icon to save a selection. Under **Saved**, tap a place or route
 
 Saved data lives in private app storage. No advertising, sign-in or analytics SDKs. Playback uses a foreground location service, a partial wake lock and Android's mock location app setting. No background location permission or boot receiver. The service starts only on request. The OS or device power management can still interrupt it.
 
-[MapLibre Native](https://maplibre.org/) renders vector styles, tiles, fonts and sprites from [OpenFreeMap](https://openfreemap.org/). Map credits include [© OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Requests disclose visible map areas to the provider. Queries go to [Photon](https://github.com/komoot/photon) using OpenStreetMap data. Near map includes map coordinates rounded to two decimal places. Empty or failed searches may use Android Geocoder. Valid coordinate pairs are parsed locally. After confirmation, road routing sends the waypoints to [OSRM](https://project-osrm.org/) using its public demo server. These online services are best effort. Turn off **Online maps and place search** to use only cached tiles, coordinate input and locally calculated routes. The old raster cache cannot supply vector data. If the style is unavailable, the map shows a plain background with your pin and route. Some areas can lack tiles even with a cached style.
+[MapLibre Native](https://maplibre.org/) renders vector styles, tiles, fonts and sprites from [OpenFreeMap](https://openfreemap.org/). Map credits include [© OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Requests disclose visible map areas to the provider. Queries go to [Photon](https://github.com/komoot/photon) using OpenStreetMap data. Near map includes map coordinates rounded to two decimal places. Empty or failed searches may use Android Geocoder. Valid coordinate pairs are parsed locally. Address lookup sends a selected coordinate to Android Geocoder only when requested. After confirmation, driving uses the [OSRM demo](https://project-osrm.org/), and walking and cycling use the [FOSSGIS OSRM servers](https://routing.openstreetmap.de/about.html). These services receive waypoints and may log requests. [Fix the map](https://www.openstreetmap.org/fixthemap). Offline downloads also disclose the selected area to OpenFreeMap. These online services are best effort. Turn off **Online maps and place search** to use only cached tiles, coordinate input and locally calculated routes. The old raster cache cannot supply vector data. If the style is unavailable, the map shows a plain background with your pin and route. Some areas can lack tiles even with a cached style.
 
 This private build uses the Photon demo for occasional searches. For sustained use or wider distribution, deploy a dedicated Photon instance and change the endpoint in Places.kt. Arrange suitable map and routing services before large deployments. See [OpenFreeMap hosting](https://openfreemap.org/) and the [OSRM usage policy](https://github.com/Project-OSRM/osrm-backend/wiki/Api-usage-policy).
 

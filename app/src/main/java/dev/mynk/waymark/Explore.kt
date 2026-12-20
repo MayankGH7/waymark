@@ -42,8 +42,11 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
     var layers by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
     androidx.activity.compose.BackHandler(expanded) { expanded = false }
+    var mode by remember { mutableStateOf(Routing.DRIVE) }
+    var variants by remember { mutableStateOf(emptyList<RoadOption>()) }
     var roadDialog by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(false) }
+    var draw by remember(m.mode, playing) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     fun control(action: String) {
         if (previewing) {
@@ -59,7 +62,7 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
     val left = insets.calculateLeftPadding(LocalLayoutDirection.current)
     val right = insets.calculateRightPadding(LocalLayoutDirection.current)
     fun togglePanel() { tick(); expanded = !expanded }
-    val frosted = android.os.Build.VERSION.SDK_INT >= 31 && o.frost > 0 && LocalView.current.isHardwareAccelerated
+    val frosted = !o.lowPower && android.os.Build.VERSION.SDK_INT >= 31 && o.frost > 0 && LocalView.current.isHardwareAccelerated
     CompositionLocalProvider(LocalGlass provides if (frosted) haze else null) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth > 660.dp && maxWidth > maxHeight
@@ -69,7 +72,8 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
             var covered by remember(wide) { mutableStateOf(302.dp) }
             val bottom = nav + if (wide && !expanded) 4.dp else covered
             MapPanel(m, session?.entry?.points ?: path, cursor, playing,
-                PaddingValues(start = left, top = top + 74.dp, end = right + side, bottom = bottom)) { point ->
+                PaddingValues(start = left, top = top + 74.dp, end = right + side, bottom = bottom),
+                !playing && !loading, draw && m.mode == 1, session?.track ?: track) { point ->
                 if (!playing && !loading) {
                     m.selected = point
                     tick()
@@ -183,8 +187,7 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                             if (!playing && m.mode == 1) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     FilledTonalButton(onClick = {
-                                        m.stops = m.stops + m.selected
-                                        m.original = null
+                                        m.edit(m.stops + m.selected)
                                     }, enabled = !loading && m.stops.size < 5000 && m.selected != m.stops.lastOrNull(),
                                         modifier = Modifier.weight(1f), contentPadding = PaddingValues(5.dp)) {
                                         Icon(Icons.Rounded.Add, null, Modifier.size(18.dp))
@@ -193,17 +196,28 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
                                     IconButton(onClick = {
                                         m.stops = m.original ?: m.stops.dropLast(1); m.original = null
                                     }, enabled = (path.isNotEmpty() || m.original != null) && !loading) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo") }
-                                    IconButton(onClick = { m.stops = m.stops.reversed(); m.original = null },
+                                    IconButton(onClick = { m.edit(m.stops.reversed()) },
                                         enabled = valid && !loading) { Icon(Icons.Rounded.SwapHoriz, "Reverse route") }
                                     IconButton(onClick = { roadDialog = true },
-                                        enabled = o.online && path.size in 2..25 && !loading) { Icon(Icons.AutoMirrored.Rounded.AltRoute, "Follow roads") }
-                                    IconButton(onClick = { m.original = m.stops; m.stops = emptyList() },
+                                        enabled = o.online && path.size >= 2 && !loading) { Icon(Icons.AutoMirrored.Rounded.AltRoute, "Follow roads") }
+                                    IconButton(onClick = { m.edit(emptyList()) },
                                         enabled = path.isNotEmpty() && !loading) { Icon(Icons.Rounded.Clear, "Clear route") }
                                 }
                                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                                else if (!valid) Text("Tap the map, then add each point. Add at least two.", style = MaterialTheme.typography.bodySmall)
+                                else Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { draw = !draw }) {
+                                        Icon(if (draw) Icons.Rounded.Check else Icons.Rounded.Gesture, null, Modifier.size(19.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(if (draw) "Done" else "Draw")
+                                    }
+                                    Text(if (draw) "Draw a new route in one stroke. Undo restores the draft."
+                                        else if (!valid) "Tap the map, then add each point."
+                                        else if (path.size > 25) "Drag either endpoint to move it."
+                                        else "Drag a waypoint to move it.", style = MaterialTheme.typography.bodySmall)
+                                }
                             }
                             if (!playing && m.mode == 2) {
+                                Text("Drag the edge to resize or the centre to move.", style = MaterialTheme.typography.bodySmall)
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("Radius · ${distanceLabel(o.radius.toDouble(), o.miles)}", style = MaterialTheme.typography.labelLarge)
                                     Spacer(Modifier.width(12.dp))
@@ -258,37 +272,49 @@ fun Explore(m: Planner, path: List<Point>, track: Track?, entry: Entry?, start: 
             }
         }
     }
-    if (layers) AlertDialog(onDismissRequest = { layers = false }, title = { Text("Map style") },
-        text = {
+    if (layers) MapSheet(m) { layers = false }
+    if (variants.isNotEmpty()) AlertDialog(onDismissRequest = { variants = emptyList() },
+        title = { Text("Choose a route") }, text = {
             Column {
-                val descriptions = listOf("Match app theme", "Colour streets and landmarks", "Simplified streets", "Low-light colours")
-                (listOf("Auto") + BaseMap.entries.map { it.title }).forEachIndexed { i, name ->
-                    Row(Modifier.fillMaxWidth().clickable { o.baseMap = i; layers = false }.padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(o.baseMap == i, onClick = null)
-                        Spacer(Modifier.width(14.dp))
-                        Column {
-                            Text(name, fontWeight = FontWeight.SemiBold)
-                            Text(descriptions[i], style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
+                for ((index, item) in variants.withIndex()) {
+                    TextButton(onClick = {
+                        m.edit(item.line)
+                        variants = emptyList()
+                        draw = false
+                    }) { Text("Route ${index+1} · " + distanceLabel(item.length, o.miles)) }
                 }
             }
-        }, confirmButton = { TextButton(onClick = { layers = false }) { Text("Close") } })
+        }, confirmButton = { TextButton(onClick = { variants = emptyList() }) { Text("Cancel") } })
     if (roadDialog) AlertDialog(onDismissRequest = { roadDialog = false },
         title = { Text("Follow roads?") },
-        text = { Text("Send these ${path.size} waypoints to the public OSRM demo server to calculate a driving route. The result replaces this draft. Undo restores it.\n\nRouting by OSRM · © OpenStreetMap contributors") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Choices(Routing.entries.map { it.label }, mode.ordinal) { mode = Routing.entries[it] }
+                val provider = if (mode == Routing.DRIVE) "the OSRM demo" else "FOSSGIS (routing.openstreetmap.de)"
+                val amount = if (path.size > 25) "25 sampled points from this draft" else "${path.size} waypoints"
+                Text("Send $amount to $provider? The service may log coordinates. Undo restores the original route.")
+                Text("Routing by OSRM · © OpenStreetMap contributors", style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/fixthemap"))) }
+                }) { Text("Fix the map") }
+            }
+        },
         confirmButton = { TextButton(onClick = {
             roadDialog = false
             val now = SystemClock.elapsedRealtime()
-            if (now - m.lastRequest < 1500) return@TextButton
+            if (now - m.lastRequest < 1500) {
+                ctx.message("Please wait a moment and try again.")
+                return@TextButton
+            }
             m.lastRequest = now
             loading = true
             scope.launch {
                 try {
-                    val result = withContext(Dispatchers.IO) { roadRoute(path) }
-                    m.original = path
-                    m.stops = result
+                    val result = withContext(Dispatchers.IO) { roadRoutes(path.sampleStops(25), mode) }
+                    if (m.mode == 1 && m.stops === path && o.online) {
+                        if (result.size > 1) variants = result
+                        else { m.edit(result.single().line); draw = false }
+                    }
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { ctx.message("No road route available. Your draft is unchanged.") }
                 finally { loading = false }

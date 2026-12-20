@@ -31,7 +31,7 @@ private fun Group(name: String, body: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Toggle(name: String, value: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(name: String, value: Boolean, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     val o = LocalOptions.current
     val tick = feedback()
@@ -116,7 +116,7 @@ fun Preferences(m: Planner) {
     var clear by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", "Waymark 2.0   /   Changes save automatically")
+        Heading("Settings", "Waymark 2.1   /   Changes save automatically")
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.primaryContainer)
             .clickable { m.dialog = "setup" }.padding(16.dp),
@@ -164,7 +164,12 @@ fun Preferences(m: Planner) {
         Group("Map") {
             Range("Starting zoom", o.zoom, 2..19, "${o.zoom}×") { o.zoom = it }
             Toggle("Animate map movement", o.animate) { o.animate = it }
-            Toggle("Follow playback", o.follow) { o.follow = it }
+            Caption("Playback camera")
+            CameraModes(o)
+            Toggle("Zoom with speed", o.speedZoom) { o.speedZoom = it }
+            Toggle("Lightweight map", o.lowPower) { o.lowPower = it }
+            Text("Lightweight mode caps rendering at 30 fps and turns off glass blur, marker animation and raised buildings.",
+                style = MaterialTheme.typography.bodySmall)
             MapChoices(o)
         }
         Group("Privacy & storage") {

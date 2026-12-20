@@ -53,24 +53,46 @@ fun InputStream.boundedText(): String = bufferedReader().use { reader ->
     text.toString()
 }
 
-const val USER_AGENT = "Waymark/2.0 (dev.mynk.waymark; https://gitlab.com/MayankGL7/waymark)"
+const val USER_AGENT = "Waymark/2.1 (dev.mynk.waymark; https://gitlab.com/MayankGL7/waymark)"
 
-fun roadRoute(stops: List<Point>): List<Point> {
+internal enum class Routing(val label: String, val server: String) {
+    DRIVE("Drive", "router.project-osrm.org"),
+    WALK("Walk", "routing.openstreetmap.de/routed-foot"),
+    CYCLE("Cycle", "routing.openstreetmap.de/routed-bike")
+}
+
+internal data class RoadOption(val line: List<Point>, val length: Double)
+
+internal fun routingUrl(stops: List<Point>, mode: Routing): URL {
     require(stops.size in 2..25)
     val args = stops.joinToString(";") { "${it.lon},${it.lat}" }
-    val url = URL("https://router.project-osrm.org/route/v1/driving/$args?overview=simplified&geometries=geojson")
-    val conn = url.openConnection() as HttpsURLConnection
+    val extra = if (stops.size == 2) "&alternatives=true" else ""
+    return URL("https://${mode.server}/route/v1/driving/$args?overview=simplified&geometries=geojson$extra")
+}
+
+internal fun readRoutes(json: String): List<RoadOption> {
+    val routes = JSONObject(json).getJSONArray("routes")
+    return (0 until routes.length().coerceAtMost(3)).mapNotNull { index ->
+        val item = routes.getJSONObject(index)
+        val line = item.getJSONObject("geometry").getJSONArray("coordinates")
+        if (line.length() !in 2..5000) return@mapNotNull null
+        val points = List(line.length()) {
+            val pair = line.getJSONArray(it)
+            Point(pair.getDouble(1), pair.getDouble(0))
+        }
+        val length = item.getDouble("distance")
+        if (!length.isFinite() || length <= 0.0) null else RoadOption(points, length)
+    }.distinctBy { it.line }.also { require(it.isNotEmpty()) }
+}
+
+internal fun roadRoutes(stops: List<Point>, mode: Routing): List<RoadOption> {
+    val conn = routingUrl(stops, mode).openConnection() as HttpsURLConnection
     return try {
         conn.setRequestProperty("User-Agent", USER_AGENT)
         conn.connectTimeout = 8000
         conn.readTimeout = 12000
-        val obj = JSONObject(conn.inputStream.boundedText())
-        val line = obj.getJSONArray("routes").getJSONObject(0).getJSONObject("geometry").getJSONArray("coordinates")
-        require(line.length() in 2..5000)
-        List(line.length()) {
-            val pair = line.getJSONArray(it)
-            Point(pair.getDouble(1), pair.getDouble(0))
-        }
+        conn.instanceFollowRedirects = false
+        readRoutes(conn.inputStream.boundedText())
     } finally { conn.disconnect() }
 }
 

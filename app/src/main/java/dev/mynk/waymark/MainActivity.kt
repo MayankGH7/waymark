@@ -46,6 +46,12 @@ class Planner(app: Application) : AndroidViewModel(app) {
     var pending: Entry? = null
     var lastRequest = 0L
 
+    fun edit(points: List<Point>) {
+        if (points == stops || points.size > 5000) return
+        original = stops
+        stops = points
+    }
+
     fun jump(point: Point) {
         selected = point
         focus++

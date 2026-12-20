@@ -4,13 +4,17 @@ import org.maplibre.geojson.Point as GeoPoint
 import kotlin.math.abs
 
 enum class BaseMap(val title: String, val slug: String) {
-    STREETS("Streets", "bright"), MINIMAL("Minimal", "positron"), NIGHT("Night", "dark");
+    STREETS("Streets", "bright"), MINIMAL("Minimal", "positron"), NIGHT("Night", "dark"),
+    OBSIDIAN("Obsidian", "dark"), MIDNIGHT("Midnight", "dark"),
+    PAPER("Paper", "bright"), MONO("Mono", "positron");
+
+    val dark get() = slug == "dark"
 
     val url get() = "https://tiles.openfreemap.org/styles/$slug"
 
     companion object {
         fun resolve(choice: Int, night: Boolean) =
-            entries.getOrNull(choice - 1) ?: if (night) NIGHT else STREETS
+            entries.getOrNull(choice - 1) ?: if (night) OBSIDIAN else PAPER
     }
 }
 
@@ -46,4 +50,40 @@ internal fun stopsForDisplay(path: List<Point>) = when {
     else -> listOf(path.first(), path.last()).distinct()
 }
 
-internal data class Viewport(val center: Point, val zoom: Double, val focus: Int, val startZoom: Int)
+internal data class Viewport(val center: Point, val zoom: Double, val focus: Int, val startZoom: Int,
+                             val bearing: Double = 0.0, val tilt: Double = 0.0)
+
+internal data class Detail(val buildings: Boolean, val raised: Boolean, val roads: Boolean,
+                           val transit: Boolean, val places: Boolean)
+internal fun Options.detail(tilted: Boolean, playing: Boolean) = Detail(buildings,
+    !lowPower && (tilted || perspective || (playing && follow && cinema)), roads, transit, landmarks)
+internal fun speedZoom(kmh: Int) = (18.1 - kotlin.math.ln(kmh.coerceAtLeast(5) / 5.0) / kotlin.math.ln(2.0) * .78)
+    .coerceIn(14.0, 18.1)
+
+internal fun radiusFromDrag(centre: Point, edge: Point) =
+    ((centre.distance(edge) / 25.0 + .5).toInt().coerceIn(1, 200)) * 25
+
+internal fun editVertex(path: List<Point>, index: Int, to: Point): List<Point> {
+    if (index !in path.indices) return path
+    return path.toMutableList().apply {
+        this[index] = to
+        if (size > 2 && path.first() == path.last() && (index == 0 || index == lastIndex)) {
+            this[0] = to
+            this[lastIndex] = to
+        }
+    }
+}
+
+// Keep drawing and a request to snap to roads independent of screen resolution.
+internal fun List<Point>.sampleStops(limit: Int): List<Point> {
+    require(limit >= 2)
+    if (size <= limit) return this
+    return List(limit) { this[it * lastIndex / (limit - 1)] }
+}
+
+internal fun displayPoint(track: Track, before: Fix, after: Fix, t: Float): Point {
+    if (t >= 1f || after.fraction < before.fraction) return after.point
+    if (t <= 0f) return before.point
+    val fraction = before.fraction + (after.fraction - before.fraction) * t
+    return track.at(track.length * fraction, false).point
+}

@@ -113,4 +113,32 @@ class NavigationTest {
         onNodeWithText("Controls").assertIsDisplayed()
         runOnIdle { org.junit.Assert.assertNull(plan.preview) }
     }
+
+    @Test fun layersAndCameraOptionsPersist() = with(screen) {
+        val plan = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+        onNodeWithContentDescription("Map styles").performSemanticsAction(OnClick)
+        onNodeWithText("Midnight").performSemanticsAction(OnClick)
+        onNodeWithText("3D perspective").performSemanticsAction(OnClick)
+        onNodeWithText("Cinematic").performSemanticsAction(OnClick)
+        onNodeWithText("Done").performSemanticsAction(OnClick)
+        runOnIdle {
+            val saved = Options(plan.getApplication<android.app.Application>())
+            org.junit.Assert.assertEquals(BaseMap.MIDNIGHT, BaseMap.resolve(saved.baseMap, false))
+            org.junit.Assert.assertTrue(saved.follow && saved.cinema && saved.perspective)
+        }
+    }
+
+    @Test fun drawingAndUndoRestoreOriginalPoints() = with(screen) {
+        val plan = androidx.lifecycle.ViewModelProvider(activity)[Planner::class.java]
+        val initial = listOf(Point(12.0,77.0), Point(13.0,78.0))
+        onNodeWithText("Route").performSemanticsAction(OnClick)
+        onNodeWithText("Draw").performSemanticsAction(OnClick)
+        onNodeWithText("Done").assertExists()
+        runOnIdle {
+            plan.stops = initial
+            plan.edit(initial.reversed())
+        }
+        onNodeWithContentDescription("Undo").performSemanticsAction(OnClick)
+        runOnIdle { org.junit.Assert.assertEquals(initial, plan.stops) }
+    }
 }

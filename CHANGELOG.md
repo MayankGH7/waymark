@@ -1,5 +1,19 @@
 # Waymark changelog
 
+## 2.1.0
+
+- Open **Map layers** to choose Obsidian, Midnight, Paper or Mono alongside the original three styles. Auto pairs Obsidian with dark mode and Paper with light mode. Toggle buildings, roads, transit and place icons.
+- Tap **3D** for a tilted view with raised buildings at street level. Rotate or tilt with two fingers and tap the compass to reset.
+- Pick **Free**, **Follow** or **Cinematic** during playback. The pin moves along the route between updates, and the completed section fades to grey. Enable speed-based zoom or use Lightweight map in Settings.
+- Drag waypoints to edit a route. Choose **Draw** to replace a draft with a single stroke, then tap **Done** to pan again. Undo restores the previous draft. Drag the edge of a circle to resize it.
+- Choose driving, walking or cycling under **Follow roads**. For two stops, select an alternative if the routing service returns one. Waymark asks before sharing coordinates.
+- Long-press to inspect a point, measure distance from the pin or request its address. Tap place icons on Paper and Streets in Point mode.
+- In **Map layers → Offline areas**, download a 3 × 3 km square around the selected pin. Leave the dialog open while downloading. Choose the same style when offline.
+
+### Updating
+
+Install over the previous signed release. No personal API key is needed. Online tiles, search, address lookup and road routing depend on external services. The app keeps existing saved places and routes.
+
 ## 2.0.0
 
 - The map now fills the screen. Drag the panel handle down for more room, then swipe up on Controls or tap the expand button to bring it back. In landscape, the controls sit beside the map.
