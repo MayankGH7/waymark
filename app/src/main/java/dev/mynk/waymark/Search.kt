@@ -131,7 +131,7 @@ internal fun PlacePicker(m: Planner, lookup: suspend (String, Point?) -> List<Pl
                         verticalAlignment = Alignment.CenterVertically) {
                         Text("Saved and recent", Modifier.weight(1f).padding(vertical = 12.dp),
                             fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
-                        if (online && m.options.history) FindNames(m, results)
+                        if (online && m.options.history) FindNames(m, pins)
                     }
                 }
                 items(results) { place ->
@@ -204,34 +204,37 @@ private fun Suggestion(place: Place, anchor: Point, miles: Boolean, choose: () -
 }
 
 @Composable
-private fun FindNames(m: Planner, results: List<Place>) {
-    val pending = results.filter { it.origin == Origin.RECENT && it.name == UNNAMED_PIN }.map { it.point }
-    var request by remember { mutableStateOf<List<Point>?>(null) }
+private fun FindNames(m: Planner, pins: List<Entry>) {
+    val pending = remember(pins, m.library.saved) {
+        val known = pointNames(m.library.saved + pins)
+        pins.filter { pin -> known[pin.points.first()]?.let(::needsEnglish) ?: true }
+    }
+    var request by remember { mutableStateOf<List<Entry>?>(null) }
     var progress by remember { mutableIntStateOf(0) }
     var running by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     if (pending.isNotEmpty()) TextButton(onClick = { request = pending; progress = 0 }) { Text("Find names") }
     val points = request ?: return
     fun close() { running = false; request = null }
-    WayDialog(onDismissRequest = ::close, title = { Text("Find missing place names?") },
+    WayDialog(onDismissRequest = ::close, title = { Text("Find English place names?") },
         text = {
             if (running) Text("Looking up pin ${progress + 1} of ${points.size}…")
-            else Text("Send the coordinates of ${points.size} unnamed recent pins to Photon? Waymark saves the nearest names on this device. They may differ from your original searches.")
+            else Text("Look up ${points.size} recent pins with Photon? For Japanese names, Waymark sends the name and approximate location to find an English match. For unnamed pins it sends exact coordinates to find a nearby name. Saved labels stay unchanged.")
         }, confirmButton = {
             if (!running) TextButton(onClick = { running = true }) { Text("Find names") }
         }, dismissButton = { TextButton(onClick = ::close) { Text(if (running) "Stop" else "Cancel") } })
     if (running) LaunchedEffect(points) {
         var found = 0
-        for ((i, point) in points.withIndex()) {
+        for ((i, pin) in points.withIndex()) {
             progress = i
             if (i > 0) delay(1100)
             if (!m.options.online || !m.options.history) break
-            val title = try { nearbyTitle(point) }
+            val title = try { lookupHistoryName(pin) }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { null }
             ensureActive()
-            if (title != null && m.options.history) {
-                m.library.fillMissingName(point, title)
+            if (title != null && m.options.history && m.options.online) {
+                m.library.fillMissingName(pin.points.first(), title, placeTitle(pin.name))
                 found++
             }
         }

@@ -141,7 +141,7 @@ fun Preferences(m: Planner) {
     }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Heading("Settings", if (o.appleUI) "" else "Waymark 2.3.1   /   Changes save automatically")
+        Heading("Settings", if (o.appleUI) "" else "Waymark 2.3.2   /   Changes save automatically")
         Group("Interface") {
             Choices(listOf("Waymark", "Apple"), if (o.appleUI) 1 else 0,
                 listOf(Icons.Rounded.Explore, Icons.Rounded.Layers)) { o.appleUI = it == 1 }

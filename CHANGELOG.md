@@ -1,5 +1,11 @@
 # Waymark changelog
 
+## 2.3.2
+
+- Search and address lookups now request English names. Tapping a map label prefers its English or Latin-script name over a Japanese-only label.
+- Search history uses English names from bilingual labels and matching local pins when available. To update older Japanese entries, open **Search → Find names** while online and confirm the lookup. Waymark checks the location before accepting a replacement and keeps the original if it cannot find a close match.
+- Saved labels, routes and coordinates remain unchanged. Some places have no English name in the map data.
+
 ## 2.3.1
 
 - Tap the speed summary in Route or Circle to open Settings directly at Playback. Speed, movement presets, looping and update interval are grouped there. Tapping the live route speed opens the same controls. Changes during playback apply to the next session.

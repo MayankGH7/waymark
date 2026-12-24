@@ -34,7 +34,9 @@ Tap the search bar and type two or more characters for online suggestions. Selec
 
 Selecting a suggestion remembers the place name and coordinate locally when history is enabled. The search list shows the name above one coordinate line. Set **Settings → Privacy & storage → Keep recent searches and sessions** to disable recording or **Clear history** to remove both histories. Up to 20 recent pin selections are retained separately from the session list. Typed queries are never stored in search history.
 
-For older entries that only contain coordinates, exact matches use an existing saved name. Otherwise Waymark shows **Dropped pin**. When online, **Find names** in Search offers to look up the unnamed recent pins currently listed. After confirmation, Photon receives their coordinates one at a time. It can suggest a nearby place, which may differ from the original selection. Stop cancels outstanding requests. Resolved names stay on the device alongside the existing entries.
+Search and address lookups request English. For Japanese history labels, **Search → Find names** can look up the original name with Photon using the rounded location, after confirmation. Only a result within two metres with a Latin-script name can replace it. If no match is found the original stays. Custom saved labels are preserved.
+
+For older entries that only contain coordinates, exact matches use an existing saved name. Otherwise Waymark shows **Dropped pin**. When online, **Find names** in Search offers to look up unnamed recent pins. After confirmation, Photon receives their coordinates one at a time. It can suggest a nearby place, which may differ from the original selection. Stop cancels outstanding requests. Resolved names stay on the device alongside the existing entries.
 
 ## Location updates in 1.2
 

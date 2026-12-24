@@ -51,4 +51,27 @@ class PlacesTest {
         assertNull(anywhere.queryParameter("lat"))
         assertNull(anywhere.queryParameter("lon"))
     }
+
+    @Test fun englishForForwardAndReverseLookups() {
+        assertEquals("en", searchUrl("東京", centre).queryParameter("lang"))
+        assertEquals("en", searchUrl("Tokyo", null).queryParameter("lang"))
+        assertEquals("en", reverseUrl(centre).queryParameter("lang"))
+        val json = """{"features":[{"geometry":{"coordinates":[139.76,35.68]},
+            "properties":{"name":"東京駅","name:en":"Tokyo Station"}}]}"""
+        assertEquals("Tokyo Station", parsePlaces(json).single().name)
+        assertEquals("Kyoto", englishTitle("京都市","Kyoto"))
+        assertEquals("Osaka", englishLabel("大阪（Osaka）"))
+        assertEquals("Tokyo Tower", englishLabel("Tokyo Tower / 東京タワー"))
+        assertEquals("Café Central", englishLabel("Café Central"))
+    }
+
+    @Test fun oldPinsUseEnglishMatchesWithoutRenamingSavedPlaces() {
+        val old = Entry("東京駅", listOf(centre))
+        val saved = old.copy(name = "Tokyo Station")
+        assertEquals("Tokyo Station", localMatches("", listOf(saved), listOf(old)).last().name)
+        assertEquals("東京駅", localMatches("", listOf(old), listOf(saved)).first().name)
+        assertEquals("Tokyo Station", translatedMatch(centre, listOf(hit("Tokyo Station", centre))))
+        assertNull(translatedMatch(centre, listOf(hit("Cafe", centre.move(35.0,0.0)))))
+        assertNull(translatedMatch(centre, listOf(hit("東京駅", centre))))
+    }
 }

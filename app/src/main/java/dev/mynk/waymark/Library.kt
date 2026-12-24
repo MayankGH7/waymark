@@ -122,11 +122,12 @@ class Library(context: Context) {
         prefs.edit().putString("searches", encode(searches)).apply()
     }
 
-    internal fun fillMissingName(point: Point, value: String) {
+    internal fun fillMissingName(point: Point, value: String, previous: String? = null) {
         val name = placeTitle(value) ?: return
         fun update(items: List<Entry>) = items.map {
-            if (!it.route && it.points.first() == point && placeTitle(it.name) == null) it.copy(name = name)
-            else it
+            val old = placeTitle(it.name)
+            val replace = old == null || (old == previous && needsEnglish(old) && !needsEnglish(name))
+            if (!it.route && it.points.first() == point && replace) it.copy(name = name) else it
         }
         recent = update(recent)
         searches = update(searches)

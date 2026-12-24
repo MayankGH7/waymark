@@ -105,8 +105,8 @@ internal data class MapHit(val point: Point, val name: String?, val category: St
 
 internal fun mapHit(feature: org.maplibre.geojson.Feature, tapped: Point, useFeatureLocation: Boolean): MapHit? {
     fun field(key: String) = feature.getStringProperty(key)?.trim()?.takeIf { it.isNotEmpty() }
-    val title = listOf("name:en", "name_en", "name", "name:latin")
-        .firstNotNullOfOrNull { field(it) }?.take(100) ?: return null
+    val title = englishTitle(field("name:en").orEmpty(), field("name_en").orEmpty(),
+        field("name").orEmpty(), field("name:latin").orEmpty()).take(100).ifBlank { return null }
     val geometry = feature.geometry() as? GeoPoint
     val pin = if (useFeatureLocation && geometry != null)
         runCatching { Point(geometry.latitude(), geometry.longitude()) }.getOrDefault(tapped)

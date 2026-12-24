@@ -152,4 +152,21 @@ class InterfaceTest {
         onNodeWithText("Cancel").performSemanticsAction(OnClick)
         runOnIdle { assertEquals(listOf(pin), plan.library.saved) }
     }
+
+    @Test fun englishRepairPersistsAndPreservesSavedLabels() = with(screen) {
+        val app = ViewModelProvider(activity)[Planner::class.java].getApplication<android.app.Application>()
+        val pin = Point(35.68,139.76)
+        val lib = Library(app)
+        val old = Entry("東京駅",listOf(pin))
+        lib.history(old)
+        lib.save(listOf(old))
+        lib.fillMissingName(pin, "Tokyo Station", old.name)
+        val restored = Library(app)
+        assertEquals("Tokyo Station", restored.recentPins.single().name)
+        assertEquals("Tokyo Station", restored.recent.single().name)
+        assertEquals(old, restored.saved.single())
+        restored.history(null)
+        restored.fillMissingName(pin, "Tokyo", old.name)
+        assertFalse(Library(app).hasHistory)
+    }
 }

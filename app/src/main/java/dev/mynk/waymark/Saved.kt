@@ -103,7 +103,7 @@ fun Saved(m: Planner, playing: Boolean) {
             }
         } else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items) { item ->
-                val title = if (item.route) item.name else placeTitle(item.name)
+                val title = if (item.route) item.name else placeTitle(if (selected == 2) englishLabel(item.name) else item.name)
                     ?: library.nameAt(item.points.first(), m.options.history) ?: UNNAMED_PIN
                 val subtitle = if (item.route) distanceLabel(remember(item) { Track(item.points).length }, m.options.miles)
                     else item.points.first().label()

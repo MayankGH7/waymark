@@ -38,13 +38,35 @@ internal fun placeTitle(name: String?): String? {
     return clean.take(80).dropLastWhile { it.isHighSurrogate() }
 }
 
+// Waymark currently ships an English interface. Keep custom saved names verbatim.
+private val japaneseScript = Regex("""[\p{IsHan}\p{IsHiragana}\p{IsKatakana}]""")
+private val latinLetter = Regex("""\p{IsLatin}""")
+private val separators = Regex("""[()（）/|;；]+|\s+[-–—]\s+""")
+
+internal fun needsEnglish(name: String) = japaneseScript.containsMatchIn(name)
+
+internal fun englishLabel(name: String): String {
+    if (!needsEnglish(name)) return name
+    // A bilingual label such as 東京駅 (Tokyo Station) needs no network request.
+    return name.split(separators).map { it.trim() }
+        .firstOrNull { !needsEnglish(it) && latinLetter.containsMatchIn(it) } ?: name
+}
+
+internal fun englishTitle(vararg labels: String): String {
+    val choices = labels.filter { it.isNotBlank() }.map(::englishLabel)
+    return choices.firstOrNull { !needsEnglish(it) && latinLetter.containsMatchIn(it) }
+        ?: choices.firstOrNull().orEmpty()
+}
+
 // Historical point sessions once stored the coordinate itself as their name.
 // Only an exact pin match can supply a missing name, never a nearby landmark.
 internal fun pointNames(entries: List<Entry>): Map<Point, String> = buildMap {
     for (entry in entries) {
         if (entry.route) continue
         val name = placeTitle(entry.name) ?: continue
-        putIfAbsent(entry.points.first(), name)
+        val point = entry.points.first()
+        val existing = get(point)
+        if (existing == null || needsEnglish(existing)) put(point, englishTitle(name, existing.orEmpty()))
     }
 }
 
@@ -55,7 +77,12 @@ internal fun localMatches(query: String, saved: List<Entry>, recent: List<Entry>
         .filterNot { it.route }
         .map {
             val point = it.points.first()
-            val title = placeTitle(it.name) ?: names[point] ?: UNNAMED_PIN
+            val original = placeTitle(it.name)
+            val title = when {
+                original == null -> names[point] ?: UNNAMED_PIN
+                source == Origin.SAVED -> original
+                else -> englishTitle(original, names[point].orEmpty())
+            }
             Place(title, point.label(), point, source)
         }
         .filter { item -> query.isBlank() || words.all { word -> word in item.name.folded() } }
@@ -111,7 +138,7 @@ internal fun parsePlaces(json: String): List<Place> {
             val street = listOf(value("housenumber"), value("street")).filter(String::isNotBlank).joinToString(" ")
             val parts = listOf(street, value("locality"), value("district"), value("city"),
                 value("state"), value("postcode"), value("country")).filter(String::isNotBlank).distinct()
-            val name = value("name").ifBlank { parts.firstOrNull().orEmpty() }
+            val name = englishTitle(value("name:en"), value("name_en"), value("name"), value("name:latin")).ifBlank { parts.firstOrNull().orEmpty() }
             if (name.isEmpty()) continue
             val address = parts.filterNot { it.equals(name, true) }.joinToString(", ")
             add(Place(name, address.ifEmpty { point.label() }, point, Origin.PHOTON, value("osm_value")))
@@ -121,6 +148,7 @@ internal fun parsePlaces(json: String): List<Place> {
 
 internal fun searchUrl(query: String, centre: Point?): HttpUrl {
     val url = "https://photon.komoot.io/api/".toHttpUrl().newBuilder()
+        .addQueryParameter("lang", "en")
         .addQueryParameter("q", query).addQueryParameter("limit", "12")
     if (centre != null) {
         fun rounded(x: Double) = (round(x * 100) / 100).toString()
@@ -154,12 +182,12 @@ private suspend fun photon(url: HttpUrl): List<Place> = suspendCancellableCorout
 @Suppress("DEPRECATION")
 private suspend fun geocode(context: Context, query: String): List<Place> = withContext(Dispatchers.IO) {
     if (!Geocoder.isPresent()) throw IOException("No device geocoder")
-    Geocoder(context).getFromLocationName(query, 8).orEmpty().mapNotNull { item ->
+    Geocoder(context, Locale.ENGLISH).getFromLocationName(query, 8).orEmpty().mapNotNull { item ->
         if (!item.hasLatitude() || !item.hasLongitude()) return@mapNotNull null
         val p = runCatching { Point(item.latitude, item.longitude) }.getOrNull() ?: return@mapNotNull null
         val address = item.getAddressLine(0).orEmpty()
         val name = item.featureName ?: item.locality ?: address.substringBefore(',')
-        Place(name.ifBlank { query }, address.ifEmpty { p.label() }, p, Origin.DEVICE)
+        Place(englishLabel(name.ifBlank { query }), address.ifEmpty { p.label() }, p, Origin.DEVICE)
     }
 }
 
@@ -188,12 +216,24 @@ internal class PlaceSearch(private val context: Context) {
 
 // Only called for an explicit, confirmed request. Reverse lookups can suggest
 // a nearby feature and cannot recreate a search term discarded by older builds.
-internal suspend fun nearbyTitle(point: Point): String? {
-    val url = "https://photon.komoot.io/reverse".toHttpUrl().newBuilder()
+internal fun reverseUrl(point: Point): HttpUrl = "https://photon.komoot.io/reverse".toHttpUrl().newBuilder()
+        .addQueryParameter("lang", "en")
         .addQueryParameter("lat", point.lat.toString())
         .addQueryParameter("lon", point.lon.toString())
         .addQueryParameter("radius", "0.15")
         .addQueryParameter("limit", "1").build()
-    val result = photon(url).firstOrNull() ?: return null
-    return placeTitle(result.name)
+
+internal fun translatedMatch(point: Point, hits: List<Place>): String? {
+    // Older entries have no OSM id. Reject nearby businesses and distant namesakes.
+    val nearest = hits.minByOrNull { point.distance(it.point) } ?: return null
+    if (point.distance(nearest.point) > 2.0) return null
+    return placeTitle(nearest.name)?.takeIf { !needsEnglish(it) && latinLetter.containsMatchIn(it) }
+}
+
+internal suspend fun lookupHistoryName(pin: Entry): String? {
+    val point = pin.points.first()
+    val original = placeTitle(pin.name)
+    if (original != null) return translatedMatch(point, photon(searchUrl(original, point)))
+    val result = photon(reverseUrl(point)).firstOrNull() ?: return null
+    return placeTitle(result.name)?.takeUnless(::needsEnglish)
 }

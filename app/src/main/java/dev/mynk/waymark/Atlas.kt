@@ -140,7 +140,7 @@ internal fun InspectPoint(hit: MapHit, m: Planner, close: () -> Unit, select: (S
                         loading = true
                         scope.launch {
                             address = withContext(Dispatchers.IO) {
-                                runCatching { Geocoder(ctx).getFromLocation(point.lat, point.lon, 1)
+                                runCatching { Geocoder(ctx, java.util.Locale.ENGLISH).getFromLocation(point.lat, point.lon, 1)
                                     ?.firstOrNull()?.getAddressLine(0) }.getOrNull()
                             } ?: "No address available"
                             loading = false
