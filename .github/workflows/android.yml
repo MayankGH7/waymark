@@ -19,7 +19,7 @@ jobs:
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          bash ci/ensure-android-sdk.sh
           # GitLab's last published build is 14; retain continuity after migration.
           echo "CI_PIPELINE_IID=$((14 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Test release safeguards offline
@@ -73,7 +73,7 @@ jobs:
           path: input
       - name: Prepare release tools
         run: |
-          sdkmanager "build-tools;35.0.0"
+          bash ci/ensure-android-sdk.sh
           echo "CI_PIPELINE_IID=$((14 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Sign and check package, version, certificate and alignment
         env:
