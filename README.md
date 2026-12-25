@@ -101,17 +101,26 @@ Use JDK 17, Android SDK Platform 35 and Build Tools 35.0.0. Set ANDROID_HOME or 
 
 The standard build includes the Google Play services location client under its own terms. To build without the Google dependency, run `./gradlew -PnoPlayServices testDebugUnitTest assembleDebug`. This version uses only Android location providers.
 
-The debug APK is in `app/build/outputs/apk/debug/`. Tests cover route geometry, map data, input validation, backup handling and Compose navigation under Robolectric. Android GPU rendering requires separate device checks. Debug keys vary between machines. For updates install the APK from the [Releases page](https://gitlab.com/MayankGL7/waymark/-/releases).
+The debug APK is in `app/build/outputs/apk/debug/`. Tests cover route geometry, map data, input validation, backup handling and Compose navigation under Robolectric. Android GPU rendering requires separate device checks. Debug keys vary between machines. For updates install the APK from the [Releases page](../../releases).
 
 To install alongside a build signed by another key, run `./gradlew -PsideBySide assembleDebug`. This creates **Waymark Preview** with separate app storage. This build is debug-signed with debugging disabled. Use Saved to export and import places and routes, then select the preview in Developer options.
 
-## Signed releases
+## Signed releases on GitHub
 
-Every successful pipeline on protected main runs tests, builds the optimised release, retrieves the signing identity from GitLab **Settings → CI/CD → Secure Files** and signs with Android Build Tools. The runner verifies the certificate, package, version, signature and alignment. An APK downloaded from the Generic Package Registry must match the local SHA-256 before the job publishes the release. Its asset stays in the registry after the temporary job artifact expires.
+Pull requests and branch pushes run the Gradle unit tests and assemble the optimized unsigned APK on JDK 17 / Android SDK 35. Signing uses only this verified job's unsigned artifact. The GitLab pipeline remains in the history; GitHub runs `.github/workflows/android.yml`.
 
-Use `VERSION` and the matching section in [CHANGELOG.md](CHANGELOG.md) for release notes. The first pipeline uses the tag `vX.Y.Z`. Subsequent pipelines for that version use `vX.Y.Z-bN`, include intervening commits and increment the Android version code using the project pipeline number. Tags do not retrigger publishing. Branch and merge request checks omit signing and publishing.
+**Owner setup (after the full migration):** protect the default branch against unreviewed changes, including changes to workflows and `ci/`. Set up the `release-signing` GitHub environment and restrict deployment branches to that branch; enable a required reviewer when available. Store the existing combined certificate and private key from GitLab Secure Files (`waymark-release.pem`) as a single-line base64 *environment secret* named `WAYMARK_SIGNING_PEM_B64`. Base64 is transport encoding, not encryption. Never paste this value into chat, workflow output, a Git commit or a workflow artifact. Don't generate a new signer. If using GitHub CLI on a trusted machine with the original private PEM file, the following reads it without printing it or placing it on a command line:
 
-The original signing identity is in `waymark-release.pem` in Secure Files. Its public certificate fingerprint is pinned in `ci/release.py`. Keep an encrypted backup outside GitLab. Restrict project access to trusted developers because Secure Files can be read by project developers. Never add a private key to Git or publish it as a job artifact. A missing or changed key stops the release.
+```sh
+# Run from the authenticated destination clone, after creating the release-signing environment.
+base64 < /path/to/waymark-release.pem | tr -d '\n' | gh secret set WAYMARK_SIGNING_PEM_B64 --env release-signing
+```
+
+Once the history and old Releases are fully imported, set the repository Actions variable `WAYMARK_RELEASES_ENABLED=true`. Leave it unset for a verify-only bootstrap. The first publishing run must be on the protected default branch, never a pull request or historical tag. If the GitHub account/plan cannot enforce branch protection for this private repo, signing fails closed; keep publishing from the original protected GitLab pipeline until protection can be configured. Use only one active release publisher once migration is complete.
+
+Future successful pushes to protected main publish signed APKs automatically; **Run workflow** also supports a deliberate rebuild. Change `VERSION` and add its section in `CHANGELOG.md`. The first release is tagged `vX.Y.Z`; additional builds use `vX.Y.Z-bN`. Build numbers are the workflow run number plus 14, continuing beyond the last migrated build 14 (code 10014). Keep the workflow identity stable and maintain this floor carefully if it ever changes. A published build with an equal or higher version code blocks a new release, and old tags and releases are never overwritten. Actions has no tag-push trigger. Running untrusted code on the protected default branch is not safe; review it before merging.
+
+The signing step pins the original certificate, verifies the signature and alignment and checks the package, version code, version name and non-debuggable flag. Each release is staged as a draft with changelog, signed APK and checksum. The publisher downloads and hashes the assets before and after publication and checks the release tag commit. The permanent assets are on **GitHub Releases**, not on temporary workflow artifacts. The original GitLab project and its historical release links are preserved. Keep an independently encrypted owner-controlled backup of the signing identity.
 
 ### Device checks
 

@@ -1,0 +1,85 @@
+name: Waymark Android
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - name: Select JDK 17 and verify SDK 35
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          # GitLab's last published build is 14; retain continuity after migration.
+          echo "CI_PIPELINE_IID=$((14 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Test release safeguards offline
+        run: python3 -B -m unittest discover -s ci -p 'test_github_release.py'
+      - name: Test and assemble the unsigned optimized APK
+        run: sh gradlew --no-daemon --max-workers=2 testDebugUnitTest assembleRelease
+      - name: Keep JUnit reports
+        if: always()
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: junit-${{ github.run_id }}
+          path: app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn
+          overwrite: true
+          retention-days: 7
+      - name: Hand only this run's tested APK to the signing job
+        if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.WAYMARK_RELEASES_ENABLED == 'true'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: unsigned-${{ github.run_id }}
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+  publish:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && vars.WAYMARK_RELEASES_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: waymark-release
+      cancel-in-progress: false
+    environment: release-signing
+    permissions:
+      contents: write
+    steps:
+      - name: Require protected default branch and reject verbose debugging
+        env:
+          PROTECTED: ${{ github.ref_protected }}
+          DEBUGGING: ${{ runner.debug }}
+        run: |
+          test "$PROTECTED" = true || { echo 'Protect the default branch before enabling signing'; exit 1; }
+          test "$DEBUGGING" != 1 || { echo 'Debug logging is not allowed for signing'; exit 1; }
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: unsigned-${{ github.run_id }}
+          path: input
+      - name: Prepare release tools
+        run: |
+          sdkmanager "build-tools;35.0.0"
+          echo "CI_PIPELINE_IID=$((14 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Sign and check package, version, certificate and alignment
+        env:
+          WAYMARK_SIGNING_PEM_B64: ${{ secrets.WAYMARK_SIGNING_PEM_B64 }}
+        run: python3 ci/github_release.py sign
+      - name: Publish, download and verify GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/github_release.py publish
