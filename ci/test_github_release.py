@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -28,6 +29,8 @@ class ReleaseTest(unittest.TestCase):
         Path("VERSION").write_text("2.3.3")
         Path("CHANGELOG.md").write_text("## 2.3.3\n\nChange.\n\n## 2.3.2\n\nOlder.\n")
         Path("dist").mkdir()
+        release.NOTICE_DIR.mkdir(parents=True)
+        (release.NOTICE_DIR / "README.md").write_text("Fixture notice")
         Path("dist/Waymark-2.3.3-b15.apk").write_bytes(b"fake-apk-for-readback-tests-only")
         self.rows = {}
         self.tags = {}
@@ -78,9 +81,23 @@ class ReleaseTest(unittest.TestCase):
     def test_new_draft_published_checked_and_idempotent(self):
         release.main("publish")
         self.assertFalse(self.rows["v2.3.3"]["draft"])
-        self.assertEqual(len(self.remote),2)
+        self.assertEqual(len(self.remote),3)
         release.main("publish")
         self.assertEqual(len(self.rows),1)
+    def test_notice_archive_is_deterministic_and_matches_source(self):
+        a, b = Path("dist/a.zip"), Path("dist/b.zip")
+        self.assertEqual(release.make_notice_archive(a), release.make_notice_archive(b))
+        with zipfile.ZipFile(a) as z:
+            self.assertEqual(z.read("README.md"), b"Fixture notice")
+    def test_apk_bundle_matches_and_detects_corruption(self):
+        apk = Path("dist/fixture.apk")
+        with zipfile.ZipFile(apk, "w") as z:
+            z.writestr("assets/third_party_notices/README.md", "Fixture notice")
+        release.verify_bundled_notices(apk)
+        with zipfile.ZipFile(apk, "w") as z:
+            z.writestr("assets/third_party_notices/README.md", "wrong content")
+        with self.assertRaisesRegex(SystemExit, "Bundled notice differs"):
+            release.verify_bundled_notices(apk)
     def test_existing_release_preserved(self):
         self.rows["v2.3.3"]={"tag_name":"v2.3.3","name":"Waymark 2.3.3 · Build 14","body":"prior","draft":False,
                               "assets":[{"name":"Waymark-2.3.3-b14.apk"}]}

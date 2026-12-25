@@ -1,0 +1,2 @@
+# Third-party notice files retain upstream bytes, including line endings.
+app/src/main/assets/third_party_notices/** -text whitespace=-blank-at-eol,-blank-at-eof

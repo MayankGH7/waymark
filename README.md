@@ -122,7 +122,7 @@ Future successful pushes to protected main publish signed APKs automatically; **
 
 In Actions → Waymark Android → Run workflow, leave **Sign and verify an APK without publishing a release** checked for a non-publishing signing test. No release or tag is created in that mode.
 
-The signing step pins the original certificate, verifies the signature and alignment and checks the package, version code, version name and non-debuggable flag. Each release is staged as a draft with changelog, signed APK and checksum. The publisher downloads and hashes the assets before and after publication and checks the release tag commit. The permanent assets are on **GitHub Releases**, not on temporary workflow artifacts. The original GitLab project and its historical release links are preserved. Keep an independently encrypted owner-controlled backup of the signing identity.
+The signing step pins the original certificate, verifies the signature and alignment and checks the package, version code, version name and non-debuggable flag. Each release is staged as a draft with changelog, signed APK, checksum, and third-party notice archive. The build verifies that the APK bundles the corresponding tracked notice files. The publisher downloads and hashes the assets before and after publication and checks the release tag commit. The permanent assets are on **GitHub Releases**, not on temporary workflow artifacts. The original GitLab project and its historical release links are preserved. Keep an independently encrypted owner-controlled backup of the signing identity. Before each version release, review changes to resolved Gradle runtime dependencies, bundled native libraries, fonts, and upstream component NOTICE/license files; update `app/src/main/assets/third_party_notices/` and its provenance/inventory when they change. The bundled notices and release ZIP must correspond to that build.
 
 ### Device checks
 
@@ -148,4 +148,4 @@ The signing step pins the original certificate, verifies the signature and align
 
 Glass rendering uses [Haze](https://github.com/chrisbanes/haze). [Space Grotesk](https://github.com/google/fonts/tree/main/ofl/spacegrotesk) and [JetBrains Mono](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) ship with their SIL Open Font Licenses in [assets/licenses](app/src/main/assets/licenses).
 
-Original implementation under the [MIT license](LICENSE). Dependency licenses remain with their authors. See [reference analysis](ANALYSIS.md) for scope and differences.
+Original implementation under the [MIT license](LICENSE). Dependency licenses remain with their authors. See [third-party notices](app/src/main/assets/third_party_notices/README.md) and the accompanying ZIP on Releases; the historical APK bytes are unchanged and the notice inventory is still subject to dependency and distribution review. See [reference analysis](ANALYSIS.md) for scope and differences.

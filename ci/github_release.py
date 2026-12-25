@@ -7,10 +7,13 @@ import re
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 CERT = "43be999d7ecb5ad69b7ec0a9e0a0f7664473b47f88b6dbf39a92694ab7684f76"
 PACKAGE = "dev.mynk.waymark"
+NOTICE_DIR = Path("app/src/main/assets/third_party_notices")
+NOTICE_ARCHIVE = "Waymark-third-party-notices.zip"
 env = os.environ
 
 
@@ -27,7 +30,36 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def notice_files():
+    files = [p for p in NOTICE_DIR.rglob("*") if p.is_file()]
+    check(NOTICE_DIR.joinpath("README.md").is_file(), "Missing third-party notices")
+    return sorted(files, key=lambda p: p.relative_to(NOTICE_DIR).as_posix())
+
+
+def verify_bundled_notices(apk):
+    with zipfile.ZipFile(apk) as z:
+        for p in notice_files():
+            name = "assets/third_party_notices/" + p.relative_to(NOTICE_DIR).as_posix()
+            check(name in z.namelist(), "Missing bundled notice: " + name)
+            check(z.read(name) == p.read_bytes(), "Bundled notice differs: " + name)
+    print("Verified third-party notice files in APK match the tracked source files")
+
+
+def make_notice_archive(dest):
+    # Sorted names, fixed timestamps, uncompressed bytes: deterministic on reruns.
+    with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_STORED) as z:
+        for p in notice_files():
+            info = zipfile.ZipInfo(p.relative_to(NOTICE_DIR).as_posix(), (1980, 1, 1, 0, 0, 0))
+            info.create_system = 3
+            info.external_attr = 0o100644 << 16
+            z.writestr(info, p.read_bytes())
+    return sha(dest.read_bytes())
+
+
 def main(mode):
+    if mode == "verify-notices":
+        verify_bundled_notices(Path("app/build/outputs/apk/release/app-release-unsigned.apk"))
+        return
     version = Path("VERSION").read_text().strip()
     check(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "Invalid VERSION")
     iid = int(env["CI_PIPELINE_IID"])
@@ -57,6 +89,7 @@ def main(mode):
         check("application-debuggable" not in manifest and
               f"package: name='{PACKAGE}' versionCode='{10000 + iid}' versionName='{version}'" in manifest,
               "Unexpected release package/version/debug flag")
+        verify_bundled_notices(apk)
         print(f"Verified {apk.name}: signer {CERT}, APK SHA256 {sha(apk.read_bytes())}")
         return
 
@@ -87,6 +120,8 @@ def main(mode):
         check(iid > max(published, default=14), "A newer build is published. Never ship a non-increasing versionCode.")
     checksum = apk.with_suffix(".apk.sha256")
     checksum.write_text(f"{digest}  {apk.name}\n")
+    notices = apk.parent / NOTICE_ARCHIVE
+    notice_digest = make_notice_archive(notices)
     notes = apk.parent / "notes.md"
     change = re.search(rf"(?ms)^## {re.escape(version)}[ \t]*\n(.*?)(?=^## |\Z)", Path("CHANGELOG.md").read_text())
     check(change and change[1].strip(), "Missing changelog for VERSION")
@@ -103,7 +138,8 @@ def main(mode):
     run_link = f"{env['GITHUB_SERVER_URL']}/{repo}/actions/runs/{env['GITHUB_RUN_ID']}"
     notes.write_text(f"## What’s new in Waymark {version}\n\n{changes}\n\n### Build {iid}\n\n"
                      f"Android 8.0+ · Version code {10000 + iid} · [Workflow run]({run_link})\n\n"
-                     f"APK SHA-256 \x60{digest}\x60\n\nSigning certificate SHA-256 \x60{CERT}\x60\n")
+                     f"APK SHA-256 \x60{digest}\x60\n\nSigning certificate SHA-256 \x60{CERT}\x60\n\n"
+                     f"[Third-party notices ZIP]({env['GITHUB_SERVER_URL']}/{repo}/releases/download/{tag}/{notices.name}) SHA-256 \x60{notice_digest}\x60\n")
     if not existing:
         call("gh", "release", "create", tag, "--repo", repo, "--draft", "--target", head,
              "--title", title, "--notes-file", notes)
@@ -111,10 +147,10 @@ def main(mode):
         return json.loads(call("gh", "release", "view", tag, "--repo", repo, "--json",
                                "tagName,targetCommitish,isDraft,assets,body,name,url"))
     state = current()
-    check(state["tagName"] == tag and state["name"] == title and digest in state["body"], "Release metadata mismatch")
+    check(state["tagName"] == tag and state["name"] == title and digest in state["body"] and notice_digest in state["body"], "Release metadata mismatch")
     if state["isDraft"]:
         check(state["targetCommitish"] == head, "Draft targets a different commit; stop")
-    expected = {apk.name: digest, checksum.name: sha(checksum.read_bytes())}
+    expected = {apk.name: digest, checksum.name: sha(checksum.read_bytes()), notices.name: notice_digest}
     def verify_assets(state, add_missing):
         present = {a["name"] for a in state["assets"]}
         for name, expected_hash in expected.items():
@@ -128,7 +164,7 @@ def main(mode):
     if state["isDraft"]:
         call("gh", "release", "edit", tag, "--repo", repo, "--draft=false")
     state = current()
-    check(not state["isDraft"] and state["name"] == title and digest in state["body"], "Release not published correctly")
+    check(not state["isDraft"] and state["name"] == title and digest in state["body"] and notice_digest in state["body"], "Release not published correctly")
     resolved = json.loads(call("gh", "api", f"{api}/commits/{tag}"))["sha"]
     check(resolved == head, "Published tag does not match the built commit")
     verify_assets(state, False)

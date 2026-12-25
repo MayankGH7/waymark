@@ -32,6 +32,8 @@ jobs:
         run: python3 -B -m unittest discover -s ci -p 'test_github_release.py'
       - name: Test and assemble the unsigned optimized APK
         run: sh gradlew --no-daemon --max-workers=2 testDebugUnitTest assembleRelease
+      - name: Verify bundled third-party notice files
+        run: python3 ci/github_release.py verify-notices
       - name: Keep JUnit reports
         if: always()
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
