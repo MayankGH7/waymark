@@ -120,6 +120,8 @@ Once the history and old Releases are fully imported, set the repository Actions
 
 Future successful pushes to protected main publish signed APKs automatically; **Run workflow** also supports a deliberate rebuild. Change `VERSION` and add its section in `CHANGELOG.md`. The first release is tagged `vX.Y.Z`; additional builds use `vX.Y.Z-bN`. Build numbers are the workflow run number plus 14, continuing beyond the last migrated build 14 (code 10014). Keep the workflow identity stable and maintain this floor carefully if it ever changes. A published build with an equal or higher version code blocks a new release, and old tags and releases are never overwritten. Actions has no tag-push trigger. Running untrusted code on the protected default branch is not safe; review it before merging.
 
+In Actions → Waymark Android → Run workflow, leave **Sign and verify an APK without publishing a release** checked for a non-publishing signing test. No release or tag is created in that mode.
+
 The signing step pins the original certificate, verifies the signature and alignment and checks the package, version code, version name and non-debuggable flag. Each release is staged as a draft with changelog, signed APK and checksum. The publisher downloads and hashes the assets before and after publication and checks the release tag commit. The permanent assets are on **GitHub Releases**, not on temporary workflow artifacts. The original GitLab project and its historical release links are preserved. Keep an independently encrypted owner-controlled backup of the signing identity.
 
 ### Device checks
